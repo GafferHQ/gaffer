@@ -87,7 +87,11 @@ class BoxSerialiser : public NodeSerialiser
 	{
 		if( child->isInstanceOf( Node::staticTypeId() ) )
 		{
-			return true;
+			const Box *box = static_cast<const Box *>( child->parent() );
+			if( !box->isReference() )
+			{
+				return true;
+			}
 		}
 		return NodeSerialiser::childNeedsSerialisation( child, serialisation );
 	}
@@ -96,9 +100,36 @@ class BoxSerialiser : public NodeSerialiser
 	{
 		if( child->isInstanceOf( Node::staticTypeId() ) )
 		{
-			return true;
+			const Box *box = static_cast<const Box *>( child->parent() );
+			if( !box->isReference() )
+			{
+				return true;
+			}
 		}
 		return NodeSerialiser::childNeedsConstruction( child, serialisation );
+	}
+
+	std::string postConstructor( const Gaffer::GraphComponent *graphComponent, const std::string &identifier, Serialisation &serialisation ) const override
+	{
+		const Box *box = static_cast<const Box *>( graphComponent );
+
+		const std::filesystem::path &fileName = box->referenceFileName();
+		if( fileName.empty() )
+		{
+			return "";
+		};
+
+		if( IECore::runTimeCast<const Reference>( box ) )
+		{
+			// Serialise using deprecated method so we can load again in Gaffer 1.7
+			// if needed.
+			/// \todo Remove
+			return identifier + ".load( \"" + fileName.generic_string() + "\" )\n";
+		}
+		else
+		{
+			return identifier + ".loadReference( \"" + fileName.generic_string() + "\" )\n";
+		}
 	}
 
 };
@@ -301,24 +332,6 @@ struct ReferenceLoadedSlotCaller
 	}
 };
 
-class ReferenceSerialiser : public NodeSerialiser
-{
-
-	std::string postConstructor( const Gaffer::GraphComponent *graphComponent, const std::string &identifier, Serialisation &serialisation ) const override
-	{
-		const Reference *r = static_cast<const Reference *>( graphComponent );
-
-		const std::filesystem::path &fileName = r->fileName();
-		if( fileName.empty() )
-		{
-			return "";
-		};
-
-		return identifier + ".load( \"" + fileName.generic_string() + "\" )\n";
-	}
-
-};
-
 void load( Reference &r, const std::filesystem::path &f )
 {
 	IECorePython::ScopedGILRelease gilRelease;
@@ -338,6 +351,7 @@ void GafferModule::bindSubGraph()
 		.def( "create", &createWrapper )
 		.def( "exportReference", &Box::exportReference )
 		.def( "loadReference", &loadReferenceWrapper )
+		.def( "isReference", &Box::isReference )
 		.def( "referenceFileName", &Box::referenceFileName, return_value_policy<copy_const_reference>() )
 		.def( "referenceChangedSignal", &Box::referenceChangedSignal, return_internal_reference<1>() )
 		.def( "hasMetadataEdit", &Box::hasMetadataEdit )
@@ -375,8 +389,6 @@ void GafferModule::bindSubGraph()
 	;
 
 	SignalClass<Reference::ReferenceLoadedSignal, DefaultSignalCaller<Reference::ReferenceLoadedSignal>, ReferenceLoadedSlotCaller >( "ReferenceLoadedSignal" );
-
-	Serialisation::registerSerialiser( Reference::staticTypeId(), new ReferenceSerialiser );
 
 	NodeClass<EditScope>()
 		.def( "setup", &setup<EditScope>, ( arg( "plug" ) ) )

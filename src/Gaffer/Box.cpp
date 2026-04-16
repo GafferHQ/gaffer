@@ -863,6 +863,11 @@ void Box::loadReferenceInternal( const std::filesystem::path &fileName )
 
 }
 
+bool Box::isReference() const
+{
+	return m_referenceState && !m_referenceState->fileName.empty();
+}
+
 const std::filesystem::path &Box::referenceFileName() const
 {
 	return m_referenceState ? m_referenceState->fileName : g_emptyPath;
