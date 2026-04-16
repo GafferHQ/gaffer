@@ -61,8 +61,11 @@ from . import MCP
 from . import NodeAlgo
 from . import ExtensionAlgo
 
-# Class-level non-UI metadata registration
-Metadata.registerValue( Reference, "childNodesAreReadOnly", True )
+## \todo Conceptually this is just UI metadata, and belongs in BoxUI.
+# It is here because an internal node at Image Engine used it as the
+# primary way of recognising custom references. Once the custom node
+# uses native Gaffer functionality, we should move the metadata.
+Metadata.registerValue( SubGraph, "childNodesAreReadOnly", lambda node : isinstance( node, Reference ) or node.isReference() )
 
 def rootPath() :
 

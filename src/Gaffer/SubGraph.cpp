@@ -582,6 +582,11 @@ void SubGraph::loadReference( const std::filesystem::path &fileName )
 	);
 }
 
+bool SubGraph::isReference() const
+{
+	return m_referenceState && !m_referenceState->fileName.empty();
+}
+
 const std::filesystem::path &SubGraph::referenceFileName() const
 {
 	return m_referenceState ? m_referenceState->fileName : g_emptyPath;
