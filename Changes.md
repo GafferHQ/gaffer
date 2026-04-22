@@ -101,7 +101,9 @@ Breaking Changes
 - Box :
   - Boxes can now optionally load references. To check for reference nodes use `isinstance( node, Box ) and node.isReference()` instead of `isinstance( node, Reference )`.
   - Deprecated `exportForReference()`. Use `exportReference()` instead.
-- Reference : Rederived from Box, and deprecated. Use Box instead.
+- Reference :
+  - Rederived from Box, and deprecated. Use Box instead.
+  - Removed support for loading `.grf` files from versions prior to 0.18.0.0.
 
 Build
 -----

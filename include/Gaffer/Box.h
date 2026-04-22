@@ -93,6 +93,11 @@ class GAFFER_API Box : public SubGraph
 		/// is reloaded.
 		ReferenceChangedSignal &referenceChangedSignal();
 
+		/// Returns true if `exportReference()` will include the `descendant` in
+		/// the serialised `.grf` file, and false if it will instead be
+		/// serialised with the main script.
+		bool isReferenceable( const GraphComponent *descendant ) const;
+
 		/// Reference Edits
 		/// ===============
 		///
@@ -116,7 +121,6 @@ class GAFFER_API Box : public SubGraph
 	private :
 
 		void loadReferenceInternal( const std::filesystem::path &fileName );
-		bool isReferencePlug( const Plug *plug ) const;
 
 		ReferenceChangedSignal m_referenceChangedSignal;
 
