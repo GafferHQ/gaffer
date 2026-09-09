@@ -1229,7 +1229,7 @@ InspectorTree::Inspections primitiveVariablesInspectionProvider( ScenePlug *scen
 		} );
 
 		const Data *data = primitive->variables.find( name )->second.data.get();
-		if( data && IECore::trait<IECore::TypeTraits::IsGeometricTypedData>( data ) )
+		if( data && IECore::DataAlgo::trait<IECore::TypeTraits::IsGeometricTypedData>( data ) )
 		{
 			result.push_back( {
 				{ name, "Interpretation" },

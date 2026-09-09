@@ -281,7 +281,7 @@ IECore::ConstObjectPtr MeshSegments::computeProcessedObject( const ScenePath &pa
 			uniformSegmentsData = new IntVectorData();
 			segmentIndices(
 				verticesPerFace, it->second.indices->readable(),
-				IECore::size( it->second.data.get() ),
+				IECore::DataAlgo::size( it->second.data.get() ),
 				uniformSegmentsData->writable()
 			);
 		}

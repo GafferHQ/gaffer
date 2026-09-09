@@ -631,7 +631,7 @@ AtArray *dataToArray( const IECore::Data *data, int aiType )
 		return AiArrayConvert( v3fVector.size(), 1, aiType, v3fVector.data() );
 	}
 
-	return AiArrayConvert( size( data ), 1, aiType, address( data ) );
+	return AiArrayConvert( DataAlgo::size( data ), 1, aiType, DataAlgo::address( data ) );
 }
 
 AtArray *dataToArray( const DataSamples &samples, int aiType )
@@ -646,7 +646,7 @@ AtArray *dataToArray( const DataSamples &samples, int aiType )
 		}
 	}
 
-	const size_t arraySize = size( samples.front() );
+	const size_t arraySize = DataAlgo::size( samples.front() );
 	ArrayPtr array(
 		AiArrayAllocate( arraySize, samples.size(), aiType ),
 		AiArrayDestroy
@@ -658,11 +658,11 @@ AtArray *dataToArray( const DataSamples &samples, int aiType )
 		{
 			throw IECore::Exception( "ParameterAlgo::dataToArray() : Mismatched sample types." );
 		}
-		if( size( *it ) != arraySize )
+		if( DataAlgo::size( *it ) != arraySize )
 		{
 			throw IECore::Exception( "ParameterAlgo::dataToArray() : Mismatched sample lengths." );
 		}
-		AiArraySetKey( array.get(), /* key = */ it - samples.begin(), address( *it ) );
+		AiArraySetKey( array.get(), /* key = */ it - samples.begin(), DataAlgo::address( *it ) );
 	}
 
 	return array.release();

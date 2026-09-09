@@ -301,7 +301,7 @@ struct FlattenedPrimitiveVariable
 FlattenedPrimitiveVariable createFlattenedPrimitiveVariable( const PrimitiveVariable &primitiveVariable, size_t flattenedSize )
 {
 	FlattenedPrimitiveVariable result;
-	IECore::dispatch(
+	IECore::DataAlgo::dispatch(
 
 		primitiveVariable.data.get(),
 

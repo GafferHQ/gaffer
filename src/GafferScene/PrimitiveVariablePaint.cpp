@@ -217,7 +217,7 @@ void PrimitiveVariablePaint::Operation::memoryUsage( IECore::Object::MemoryAccum
 
 void PrimitiveVariablePaint::Operation::apply( IECore::DataPtr &resultData, size_t outputSize ) const
 {
-	IECore::dispatch( valueData.get(),
+	IECore::DataAlgo::dispatch( valueData.get(),
 		[outputSize, &resultData, this]( auto *typedValueData )
 		{
 			using SourceType = typename std::remove_const_t< std::remove_pointer_t<decltype( typedValueData )> >;
@@ -237,9 +237,9 @@ void PrimitiveVariablePaint::Operation::apply( IECore::DataPtr &resultData, size
 
 						// We're currently expecting this to be used on colors and floats where this will
 						// do nothing, but in theory, we could run on types that have interpretations.
-						IECore::setGeometricInterpretation(
+						IECore::DataAlgo::setGeometricInterpretation(
 							typedResultData.get(),
-							IECore::getGeometricInterpretation( typedValueData )
+							IECore::DataAlgo::getGeometricInterpretation( typedValueData )
 						);
 
 						typedResultData->writable().resize( outputSize, ValueType( 0.0f ) );

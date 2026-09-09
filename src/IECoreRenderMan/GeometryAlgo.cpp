@@ -360,12 +360,12 @@ void convertP( const GeometryAlgo::PrimitiveSamples &samples, const IECoreSceneP
 		{
 			auto it = samples[i]->variables.find( g_p );
 			assert( it != samples[i]->variables.end() );
-			dispatch( it->second.data.get(), converter, Loader::strings().k_P, it->second, primVarList, i );
+			DataAlgo::dispatch( it->second.data.get(), converter, Loader::strings().k_P, it->second, primVarList, i );
 		}
 	}
 	else
 	{
-		dispatch( firstSampleIt->second.data.get(), converter, Loader::strings().k_P, firstSampleIt->second, primVarList );
+		DataAlgo::dispatch( firstSampleIt->second.data.get(), converter, Loader::strings().k_P, firstSampleIt->second, primVarList );
 	}
 }
 
@@ -380,7 +380,7 @@ void convertPrimitiveVariables( const IECoreScene::Primitive *primitive, RtPrimV
 			continue;
 		}
 		const RtUString convertedName( name == "uv" ? "st" : name.c_str() );
-		dispatch( primitiveVariable.data.get(), converter, convertedName, primitiveVariable, primVarList );
+		DataAlgo::dispatch( primitiveVariable.data.get(), converter, convertedName, primitiveVariable, primVarList );
 	}
 }
 

@@ -396,7 +396,7 @@ IECore::ConstObjectPtr PrimitiveVariableTweaks::computeProcessedObject( const Sc
 			) );
 		}
 
-		IECore::dispatch( maskVar->second.data.get(),
+		IECore::DataAlgo::dispatch( maskVar->second.data.get(),
 			[&mask, &maskVar, &maskVarName]( auto *typedData )
 			{
 				using SourceType = typename std::remove_pointer_t<decltype( typedData )>;

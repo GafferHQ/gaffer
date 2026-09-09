@@ -139,7 +139,7 @@ void QuantizePrimitiveVariables::processPrimitiveVariable( const ScenePath &path
 		return;
 	}
 
-	dispatch(
+	DataAlgo::dispatch(
 
 		variable.data.get(),
 
