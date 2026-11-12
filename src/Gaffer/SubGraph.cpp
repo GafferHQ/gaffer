@@ -561,6 +561,26 @@ void SubGraph::loadReference( const std::filesystem::path &fileName )
 		throw IECore::Exception( "SubGraph::loadReference called without ScriptNode" );
 	}
 
+	if( !isReference() )
+	{
+		// Going from local to reference mode. Remove any existing user-created
+		// nodes and plugs to make way for the incoming reference.
+		for(
+			// Iterating in reverse so that deletion doesn't invalidate the next index.
+			int childIndex = (int)(children().size()) - 1; childIndex >= 0;
+			// Using `min()` to account for signal handlers elsewhere removing
+			// additional children when we remove one.
+			childIndex = std::min( (int)children().size() - 1, childIndex - 1 )
+		)
+		{
+			auto child = getChild( childIndex );
+			if( isReferenceable( child ) )
+			{
+				removeChild( child );
+			}
+		}
+	}
+
 	Action::enact(
 		this,
 		boost::bind( &SubGraph::loadReferenceInternal, SubGraphPtr( this ), fileName ),
