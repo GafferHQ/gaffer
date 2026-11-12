@@ -2661,3 +2661,122 @@ class BoxTest( GafferTest.TestCase ) :
 		script2 = Gaffer.ScriptNode()
 		script2.execute( script.serialise() )
 		self.assertEqual( script2["reference"]["p2"].getInput(), script2["reference"]["p1"] )
+
+	def testLoadReferenceOnBoxWithLocalBoxIn( self ) :
+
+		# Make an empty `.grf` file.
+
+		script = Gaffer.ScriptNode()
+		script["box"] = Gaffer.Box()
+
+		fileName = self.temporaryDirectory() / "test.grf"
+		script["box"].exportReference( fileName )
+
+		# Edit the box to add a BoxIn node.
+
+		script["box"]["boxIn"] = Gaffer.BoxIn()
+		script["box"]["boxIn"]["name"].setValue( "in" )
+		script["box"]["boxIn"].setup( Gaffer.IntPlug() )
+
+		# Load the reference. The existing contents of the
+		# box should have been cleared.
+
+		script["box"].loadReference( fileName )
+		self.assertEqual( script["box"].referenceFileName(), fileName )
+		self.assertEqual( script["box"].keys(), [ "user"] )
+
+	def __assertGraphsMatch( self, root1, root2 ) :
+
+		def walk( graphComponent1, graphComponent2 ) :
+
+			if graphComponent1.getName() == "unsavedChanges" and isinstance( graphComponent1.parent(), Gaffer.ScriptNode ) :
+				# Ignore `ScriptNode.unsavedChanges`
+				return
+
+			message = "(At {})".format( graphComponent1.relativeName( root1.parent() ) )
+
+			self.assertIs( type( graphComponent1 ), type( graphComponent2 ), message )
+
+			if isinstance( graphComponent1, Gaffer.SubGraph ) :
+
+				self.assertEqual( graphComponent1.referenceFileName(), graphComponent2.referenceFileName(), message )
+
+			elif isinstance( graphComponent1, Gaffer.Plug ) :
+
+				self.assertEqual( graphComponent1.getFlags(), graphComponent2.getFlags(), message )
+				input1 = graphComponent1.getInput()
+				input2 = graphComponent2.getInput()
+				if input1 is not None :
+					self.assertIsNotNone( input2, message )
+					self.assertEqual( input1.relativeName( root1 ), input2.relativeName( root2 ), message )
+				else :
+					self.assertIsNone( input2, message )
+
+				if hasattr( graphComponent1, "getValue" ) :
+					self.assertEqual( graphComponent1.getValue(), graphComponent2.getValue(), message )
+				if hasattr( graphComponent1, "minValue" ) :
+					self.assertEqual( graphComponent1.minValue(), graphComponent2.minValue(), message )
+				if hasattr( graphComponent1, "maxValue" ) :
+					self.assertEqual( graphComponent1.maxValue(), graphComponent2.maxValue(), message )
+				if hasattr( graphComponent1, "defaultValue" ) :
+					self.assertEqual( graphComponent1.defaultValue(), graphComponent2.defaultValue(), message )
+
+			self.assertEqual( graphComponent1.keys(), graphComponent2.keys(), message )
+			for key in graphComponent1.keys() :
+				walk( graphComponent1[key], graphComponent2[key] )
+
+		walk( root1, root2 )
+
+	def testUndoLoadReferenceOnBoxWithLocalNodes( self ) :
+
+		# Make an empty `.grf` file.
+
+		script = Gaffer.ScriptNode()
+		script["box"] = Gaffer.Box()
+
+		fileName = self.temporaryDirectory() / "test.grf"
+		script["box"].exportReference( fileName )
+
+		# Make a new script with two boxes, one empty and one
+		# with some contents.
+
+		preconditionScript = Gaffer.ScriptNode()
+
+		preconditionScript["box1"] = Gaffer.Box()
+
+		preconditionScript["box2"] = Gaffer.Box()
+		preconditionScript["box2"]["add"] = GafferTest.AddNode()
+		Gaffer.PlugAlgo.promote( preconditionScript["box2"]["add"]["op1"] )
+		Gaffer.PlugAlgo.promote( preconditionScript["box2"]["add"]["sum"] )
+
+		preconditionScript["multiply"] = GafferTest.MultiplyNode()
+		preconditionScript["box2"]["op1"].setInput( preconditionScript["multiply"]["product"] )
+
+		# Make a copy of that script to operate on.
+
+		script = Gaffer.ScriptNode()
+		script.execute( preconditionScript.serialise() )
+		self.__assertGraphsMatch( script, preconditionScript )
+
+		# Load the reference onto both boxes, and check that they're
+		# both the same.
+
+		with Gaffer.UndoScope( script ) :
+			script["box1"].loadReference( fileName )
+			script["box2"].loadReference( fileName )
+
+		self.__assertGraphsMatch( script["box1"], script["box2"] )
+
+		postConditionScript = Gaffer.ScriptNode()
+		postConditionScript.execute( script.serialise() )
+		self.__assertGraphsMatch( script, postConditionScript )
+
+		# Undo, and we should get back at our original condition.
+
+		script.undo()
+		self.__assertGraphsMatch( script, preconditionScript )
+
+		# Redo, and we should get the references back.
+
+		script.redo()
+		self.__assertGraphsMatch( script, postConditionScript )
