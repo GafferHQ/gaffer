@@ -779,10 +779,6 @@ void SubGraph::loadReferenceInternal( const std::filesystem::path &fileName )
 		i--;
 	}
 
-	// Set up a container to catch all the children added during loading.
-	StandardSetPtr newChildren = new StandardSet;
-	childAddedSignal().connect( boost::bind( (bool (StandardSet::*)( IECore::RunTimeTypedPtr ) )&StandardSet::add, newChildren.get(), ::_2 ) );
-
 	// load the reference. we use continueOnError=true to get everything possible
 	// loaded, but if any errors do occur we throw an exception at the end of this
 	// function. this means that the caller is still notified of errors via the
@@ -806,26 +802,6 @@ void SubGraph::loadReferenceInternal( const std::filesystem::path &fileName )
 		// to model a problem with an internal Image Engine node - ideally the issue
 		// would be fixed there and we'd remove this. See #4320.
 		Metadata::deregisterValue( this, g_childNodesAreReadOnlyName );
-	}
-
-	// Do a little bit of post processing on everything that was loaded.
-
-	for( size_t i = 0, e = newChildren->size(); i < e; ++i )
-	{
-		if( Plug *plug = runTimeCast<Plug>( newChildren->member( i ) ) )
-		{
-			// Make the loaded plugs non-dynamic, because we don't want them
-			// to be serialised in the script the reference is in - the whole
-			// point is that they are referenced.
-			/// \todo Plug flags are not working. We need to introduce an
-			/// alternative mechanism based on querying parent nodes/plugs
-			/// for serialisation requirements at the point of serialisation.
-			plug->setFlags( Plug::Dynamic, false );
-			for( Plug::RecursiveIterator it( plug ); !it.done(); ++it )
-			{
-				(*it)->setFlags( Plug::Dynamic, false );
-			}
-		}
 	}
 
 	// Transfer connections, values and metadata from the old plugs onto the corresponding new ones.
