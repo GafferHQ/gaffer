@@ -214,6 +214,13 @@ bool PlugSerialiser::childNeedsConstruction( const Gaffer::GraphComponent *child
 {
 	// cast is safe because of constraints maintained by Plug::acceptsChild().
 	const Plug *childPlug = static_cast<const Plug *>( child );
+	if( auto box = runTimeCast<const Box>( childPlug->node() ) )
+	{
+		if( box->isReference() && box->isReferenceable( childPlug ) )
+		{
+			return box->isChildEdit( childPlug );
+		}
+	}
 	return childPlug->getFlags( Plug::Dynamic | Plug::Serialisable );
 }
 

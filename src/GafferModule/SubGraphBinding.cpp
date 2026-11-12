@@ -98,12 +98,19 @@ class BoxSerialiser : public NodeSerialiser
 
 	bool childNeedsConstruction( const Gaffer::GraphComponent *child, const Serialisation &serialisation ) const override
 	{
+		const Box *box = static_cast<const Box *>( child->parent() );
 		if( child->isInstanceOf( Node::staticTypeId() ) )
 		{
-			const Box *box = static_cast<const Box *>( child->parent() );
 			if( !box->isReference() )
 			{
 				return true;
+			}
+		}
+		else if( auto plug = IECore::runTimeCast<const Plug>( child ) )
+		{
+			if( box->isReferenceable( plug ) )
+			{
+				return !box->isReference();
 			}
 		}
 		return NodeSerialiser::childNeedsConstruction( child, serialisation );
