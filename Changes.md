@@ -56,6 +56,7 @@ Fixes
 - PlugLayout : Fixed failure to update custom widgets when `activator` or `visibilityActivator` metadata registrations changed.
 - Serialisation : Fixed `modulePath()` results when passing a type rather than an instance.
 - Style : Fixed Python binding of `setDefaultStyle()`, which previously called `getDefaultStyle()`.
+- USDMeshLight : Fixed Arnold not applying the color temperature tint to the surface emission color or light input shader.
 
 API
 ---
@@ -108,6 +109,7 @@ Breaking Changes
 - Reference :
   - Rederived from Box, and deprecated. Use Box instead.
   - Removed support for loading `.grf` files from versions prior to 0.18.0.0.
+- USDMeshLight : Lights with `enableColorTemperature` enabled will now tint the resulting light color with the color temperature.
 
 Build
 -----
