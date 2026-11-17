@@ -88,6 +88,7 @@ Breaking Changes
 - MeshSegments : Changed behaviour when setting `connectivity` to "". Previously, this used vertex topology, now it passes through the input unchanged. This aligns better with other geometry processing nodes.
 - EditScopeAlgo : Removed `acquireSetEdits()` function.
 - RampPlug : Moved point plugs to a `points` child container. Old `.gfr` files are converted automatically on load.
+- SceneAlgo : Made `context` member of `History` objects const. The Python binding of the `context` property now returns a copy. Use `getContext( _copy = False )` if you need access to the stored context and are confident you're not modifying anything.
 
 Build
 -----
