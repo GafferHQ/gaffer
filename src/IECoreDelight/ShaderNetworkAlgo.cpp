@@ -576,13 +576,17 @@ void transferUSDParameter( ShaderNetwork *network, InternedString shaderHandle, 
 	}
 }
 
+Color3f colorTemperatureTint( const Shader *shader )
+{
+	return parameterValue( shader, g_enableColorTemperatureParameter, false ) ?
+		blackbody( parameterValue( shader, g_colorTemperatureParameter, 6500.f ) ) :
+		Color3f( 1.f )
+	;
+}
+
 void transferCommonUSDLightParameters( const Shader *usdShader, Shader *shader )
 {
-	Color3f color = parameterValue( usdShader, g_colorParameter, Color3f( 1 ) );
-	if( parameterValue( usdShader, g_enableColorTemperatureParameter, false ) )
-	{
-		color *= blackbody( parameterValue( usdShader, g_colorTemperatureParameter, 6500.f ) );
-	}
+	const Color3f color = parameterValue( usdShader, g_colorParameter, Color3f( 1 ) ) * colorTemperatureTint( usdShader );
 	shader->parameters()[g_dlColorParameter] = new Color3fData( color );
 }
 
@@ -892,6 +896,43 @@ std::pair<ShaderNetwork::Parameter, ShaderNetwork::Parameter> surfaceGlowParamet
 	return { incandescenceParameter, incandescenceInput };
 }
 
+using MultiplierVariant = std::variant<ShaderNetwork::Parameter, Color3f>;
+
+MultiplierVariant multiplierTree( ShaderNetwork *network, const std::vector<MultiplierVariant> &multipliers, const int start, const int end )
+{
+	if( end == start )
+	{
+		// Nothing to combine, return the multiplier as-is.
+		return multipliers[start];
+	}
+
+	const MultiplierVariant left = multipliers[start];
+	const MultiplierVariant right = ( end - start == 1 ) ? multipliers[end] : multiplierTree( network, multipliers, start + 1, end );
+
+	ShaderPtr tintShader = new Shader( "Maths/MultiplyColor", "osl:surface" );
+	if( std::holds_alternative<Color3f>( left ) )
+	{
+		tintShader->parameters()[g_aParameter] = new Color3fData( std::get<Color3f>( left ) );
+	}
+	if( std::holds_alternative<Color3f>( right ) )
+	{
+		tintShader->parameters()[g_bParameter] = new Color3fData( std::get<Color3f>( right ) );
+	}
+
+	const InternedString tintHandle = network->addShader( InternedString( "tint" ), std::move( tintShader ) );
+
+	if( std::holds_alternative<ShaderNetwork::Parameter>( left ) )
+	{
+		network->addConnection( { std::get<ShaderNetwork::Parameter>( left ), { tintHandle, g_aParameter } } );
+	}
+	if( std::holds_alternative<ShaderNetwork::Parameter>( right ) )
+	{
+		network->addConnection( { std::get<ShaderNetwork::Parameter>( right ), { tintHandle, g_bParameter } } );
+	}
+
+	return ShaderNetwork::Parameter( { tintHandle, "out" } );
+}
+
 }  // namespace
 
 namespace IECoreDelight
@@ -1176,6 +1217,40 @@ ConstCompoundObjectPtr convertUSDMeshLightAttributes( const CompoundObject *attr
 	// light shaders.
 	ShaderNetworkPtr newLightNetwork = surfaceNetwork->copy();
 
+	// Build a list of multiplication factors that need to be included in the light color and
+	// convert it to a shader network if needed.
+
+	Color3f constantMultiplier = Color3f( 1.f );
+	std::vector<MultiplierVariant> multipliers;
+
+	const auto &[incandescenceParameter, incandescenceInput] = surfaceGlowParameters( surfaceNetwork );
+	if( incandescenceInput )
+	{
+		multipliers.push_back( incandescenceInput );
+	}
+	else if( incandescenceParameter )
+	{
+		constantMultiplier *= parameterValue( surfaceNetwork->getShader( incandescenceParameter.shader ), incandescenceParameter.name, Color3f( 0.f ) );
+	}
+
+	ShaderNetwork::Parameter lightOutputParameter = lightNetwork->getOutput();
+	const ShaderNetwork::Parameter meshLightColorInput = lightNetwork->input( { lightOutputParameter.shader, g_colorParameter } );
+	if( meshLightColorInput )
+	{
+		ShaderNetworkPtr meshLightColorNetwork = lightNetwork->copy();
+		meshLightColorNetwork->setOutput( meshLightColorInput );
+		IECoreScene::ShaderNetworkAlgo::removeUnusedShaders( meshLightColorNetwork.get() );
+		ShaderNetwork::Parameter areaLightColorInput = IECoreScene::ShaderNetworkAlgo::addShaders( newLightNetwork.get(), meshLightColorNetwork.get(), /* connections = */ true );
+
+		multipliers.push_back( areaLightColorInput );
+	}
+	else
+	{
+		constantMultiplier *= parameterValue( lightShader, g_colorParameter, Color3f( 1.f ) );
+	}
+
+	constantMultiplier *= colorTemperatureTint( lightShader );
+
 	ShaderPtr areaLightShader = new Shader( "areaLight", "osl:light" );
 	transferCommonUSDLightParameters( lightShader, areaLightShader.get() );
 	areaLightShader->parameters()[g_normalizeAreaParameter] = new BoolData( parameterValue( lightShader, g_normalizeParameter, false ) );
@@ -1184,15 +1259,7 @@ ConstCompoundObjectPtr convertUSDMeshLightAttributes( const CompoundObject *attr
 	// those parameters so we transfer them manually.
 	areaLightShader->parameters()[g_exposureParameter] = new FloatData( parameterValue( lightShader, g_exposureParameter, 0.f ) );
 	areaLightShader->parameters()[g_intensityParameter] = new FloatData( parameterValue( lightShader, g_intensityParameter, 1.f ) );
-
-	const Color3f lightColor = parameterValue( areaLightShader.get(), g_dlColorParameter, Color3f( 1.f ) );
-
-	const auto &[incandescenceParameter, incandescenceInput] = surfaceGlowParameters( surfaceNetwork );
-	const Color3f incandescenceColor = incandescenceParameter ? parameterValue( surfaceNetwork->getShader( incandescenceParameter.shader ), incandescenceParameter.name, Color3f( 0.f ) ) : Color3f( 0.f );
-	if( incandescenceParameter )
-	{
-		areaLightShader->parameters()[g_dlColorParameter] = new Color3fData( lightColor * incandescenceColor );
-	}
+	areaLightShader->parameters()[g_dlColorParameter] = new Color3fData( constantMultiplier );
 
 	const InternedString areaLightShaderHandle = newLightNetwork->addShader( InternedString( "areaLight" ), std::move( areaLightShader ) );
 
@@ -1208,60 +1275,19 @@ ConstCompoundObjectPtr convertUSDMeshLightAttributes( const CompoundObject *attr
 	newLightNetwork->addConnection( { { areaLightShaderHandle, g_outParameter }, { raySwitchShaderHandle, g_baseClosureParameter } } );
 	newLightNetwork->addConnection( { originalOutputParameter, { raySwitchShaderHandle, g_switchedClosureParameter } } );
 
-	// The potential light inputs are in the first row of this matrix.
-	// The potential surface inputs are in the first column.
-	// The cells are the resulting mesh light color / input.
-	// C = light color x surface color. If 0 or 1 in parenthesis, it means it's known to be that value.
-	// TINT = A multiply shader combining the surface and light colors.
-	// Light / Emission Tex = the texture is connected directly without tint.
-	//                         | LightColor 0 | LightColor 0-1 | LightColor 1  | LightColor Textured
-	// EmissionColor 0         |      C(0)    |       C(0)     |     C(0)      |       C(0)
-	// EmissionColor 0-1       |      C(0)    |       C        |     C         |       TINT
-	// EmissionColor 1         |      C(0)    |       C        |     C(1)      |     Light Tex
-	// EmissionColor Textured  |      C(0)    |      TINT      |  Emission Tex |       TINT
-
-	InternedString tintHandle;
-	ShaderNetwork::Parameter lightOutputParameter = lightNetwork->getOutput();
-	const ShaderNetwork::Parameter meshLightColorParameter = { lightOutputParameter.shader, g_colorParameter };
-	const ShaderNetwork::Parameter meshLightColorInput = lightNetwork->input( meshLightColorParameter );
-
-	if( incandescenceInput && ( lightColor != Color3f( 0.f ) || meshLightColorInput ) )
+	if( constantMultiplier != Color3f( 0.f ) && !multipliers.empty() )
 	{
-		ShaderNetwork::Parameter textureDestination = { areaLightShaderHandle, g_dlColorParameter };
-		if( lightColor != Color3f( 1.f ) || meshLightColorInput )
+		if( constantMultiplier != Color3f( 1.f ) )
 		{
-			ShaderPtr tintShader = new Shader( "Maths/MultiplyColor", "osl:surface", { { "a", new Color3fData( incandescenceColor ) }, { "b", new Color3fData( lightColor ) } } );
-			tintHandle = newLightNetwork->addShader( InternedString( "tint" ), std::move( tintShader ) );
-			newLightNetwork->addConnection( { { tintHandle, "out" }, { areaLightShaderHandle, g_dlColorParameter } } );
-			textureDestination = { tintHandle, "a" };
-		}
-		newLightNetwork->addConnection( { incandescenceInput, textureDestination } );
-	}
-
-	if( meshLightColorInput && ( incandescenceColor != Color3f( 0.f ) || incandescenceInput ) )
-	{
-		ShaderNetworkPtr meshLightColorNetwork = lightNetwork->copy();
-		meshLightColorNetwork->setOutput( meshLightColorInput );
-		IECoreScene::ShaderNetworkAlgo::removeUnusedShaders( meshLightColorNetwork.get() );
-		ShaderNetwork::Parameter areaLightColorInput = IECoreScene::ShaderNetworkAlgo::addShaders( newLightNetwork.get(), meshLightColorNetwork.get(), /* connections = */ true );
-
-		ShaderNetwork::Parameter textureDestination = { areaLightShaderHandle, g_dlColorParameter };
-		if( incandescenceColor != Color3f( 1.f ) || incandescenceInput )
-		{
-			if( tintHandle == g_emptyString )
-			{
-				ShaderPtr tintShader = new Shader( "Maths/MultiplyColor", "osl:surface", { { "a", new Color3fData( incandescenceColor ) }, { "b", new Color3fData( lightColor ) } } );
-				tintHandle = newLightNetwork->addShader( InternedString( "tint" ), std::move( tintShader ) );
-
-				newLightNetwork->addConnection( { { tintHandle, "out" }, { areaLightShaderHandle, g_dlColorParameter } } );
-			}
-			textureDestination = { tintHandle, "b" };
+			multipliers.push_back( constantMultiplier );
 		}
 
-		if( !newLightNetwork->input( textureDestination ) )
-		{
-			newLightNetwork->addConnection( { areaLightColorInput, textureDestination } );
-		}
+		MultiplierVariant terminalParameter = multiplierTree( newLightNetwork.get(), multipliers, 0, (int)multipliers.size() - 1 );
+		assert( std::holds_alternative<ShaderNetwork::Parameter>( terminalParameter ) );
+		newLightNetwork->addConnection( {
+			std::get<ShaderNetwork::Parameter>( terminalParameter ),
+			{ areaLightShaderHandle, g_dlColorParameter }
+		} );
 	}
 
 	IECoreScene::ShaderNetworkAlgo::removeUnusedShaders( newLightNetwork.get() );
