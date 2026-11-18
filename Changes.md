@@ -49,7 +49,7 @@ Fixes
   - Fixed bug that misattributed shader parameter edits to ShaderTweaks nodes when the `shader` plug didn't match the inspected attribute.
 - LightTool : Fixed messaging for parameters which were not editable, for example because they originated in a SceneReader.
 - PlugLayout : Fixed failure to update custom widgets when `activator` or `visibilityActivator` metadata registrations changed.
-- USDMeshLight : Fixed Arnold not applying the color temperature tint to the surface emission color or light input shader.
+- USDMeshLight : Fixed Arnold and 3Delight not applying the color temperature tint to the surface emission color or light input shader.
 
 API
 ---
