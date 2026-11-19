@@ -22,6 +22,11 @@ Build
 
 - Cortex : Updated to version 10.7.4.2.
 
+Features
+--------
+
+- PointInstancerAlgo : Added support for rendering PointInstancers nested inside PointInstancers.
+
 1.7.8.0 (relative to 1.7.7.0)
 =======
 

@@ -227,10 +227,21 @@ MurmurHash prototypesHashWrapper( const ScenePlug &scene )
 	return GafferScene::Private::PointInstancerAlgo::prototypesHash( &scene );
 }
 
-IECoreScene::PointInstancerPtr flattenWrapper( IECoreScene::PointInstancer &instancer, const  GafferScene::Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug &scene )
+dict flattenWrapper( IECoreScene::PointInstancer &instancer, const  GafferScene::Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug &scene )
 {
-	IECorePython::ScopedGILRelease gilRelease;
-	return GafferScene::Private::PointInstancerAlgo::flatten( &instancer, renderOptions, &scene );
+	std::map< IECore::MurmurHash, IECoreScene::PointInstancerPtr > rawResult;
+
+	{
+		IECorePython::ScopedGILRelease gilRelease;
+		rawResult = GafferScene::Private::PointInstancerAlgo::flatten( &instancer, renderOptions, &scene );
+	}
+
+	boost::python::dict result;
+	for( auto &[key, value] : rawResult )
+	{
+		result[key] = value;
+	}
+	return result;
 }
 
 } // namespace
