@@ -43,6 +43,8 @@
 
 #include "Imath/ImathMatrixAlgo.h"
 
+#include "tbb/blocked_range2d.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -193,14 +195,44 @@ std::vector<IECoreScenePreview::Renderer::Prototype> Private::PointInstancerAlgo
 namespace
 {
 
+// Sentinel to indicate a point has been hidden.
+const size_t g_hiddenPointOffset = std::numeric_limits<size_t>::max();
+
 struct PrototypeLocation
 {
-	string path;
 	Imath::M44f transform;
 	int index = 0;
 };
 
-using FlattenedPrototype = vector<PrototypeLocation>;
+// When storing the data associated with a prototype, we split it into "chunks", where everything within a
+// chunk is required to have a matching set of primitive variable overrides. If a prototype contains a
+// mixture of nested instancers with different primitive variables overridden, or nested instancers and
+// basic locations with no primitive variable overrides, then flattenPrototype() will return multiple chunks
+
+// Type used to identify if things use the same primvars, and belong in the same chunk
+using PrimVarsMatchKey = IECore::MurmurHash;
+
+PrimVarsMatchKey primVarsMatchKey( const IECoreScene::PrimitiveVariableMap &primVarMap )
+{
+	PrimVarsMatchKey result;
+	for( auto &[ name, var ] : primVarMap )
+	{
+		result.append( name );
+	}
+	return result;
+}
+
+// All the data we need for a prototype, in a flattened form - a list of locations with transforms and
+// indexes into a prototypeRoots list. primVarOverrides will be set if the locations come from a nested
+// instancer with primvar overrides.
+struct FlattenedPrototypeChunk
+{
+	std::vector<PrototypeLocation> locations;
+	std::vector<std::string> prototypeRoots;
+	IECoreScene::PrimitiveVariableMap primVarOverrides;
+};
+
+using FlattenedPrototype = std::map< PrimVarsMatchKey, std::unique_ptr<FlattenedPrototypeChunk> >;
 
 M44f flattenedTransform( const ScenePlug *scene, ScenePlug::ScenePath path, size_t rootPathSize )
 {
@@ -219,10 +251,481 @@ M44f flattenedTransform( const ScenePlug *scene, ScenePlug::ScenePath path, size
 
 const IECore::InternedString g_sceneVisible( "scene:visible" );
 
-FlattenedPrototype flattenedPrototype( const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene, const string &rootPath, const ScenePlug::ScenePath &fullRootPath )
+// Declare this function up top so we can call it recursively when processing nested instancers.
+FlattenedPrototype flattenedPrototype(
+	const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene,
+	const string &rootPath, const ScenePlug::ScenePath &fullRootPath
+);
+
+// This data is needed during a flattening operation - the pointOffsets index from each instance into
+// it's range in the flattened elements. This intermediate data is returned by getFlatteningInfo(), and
+// used by flatten() and flattenedNestedInstancer()
+struct FlatteningInfoChunk
+{
+	std::vector< std::unique_ptr<FlattenedPrototypeChunk > > flattenedPrototypes;
+	StringVectorDataPtr flattenedPrototypeRootsData = new StringVectorData;
+	vector<size_t> pointOffsets;
+	size_t numFlattenedPoints = 0;
+};
+
+using FlatteningInfo = std::map< PrimVarsMatchKey, std::unique_ptr<FlatteningInfoChunk> >;
+
+FlatteningInfo getFlatteningInfo(
+	const IECoreScene::PointInstancer *instancer,
+	const Private::RendererAlgo::RenderOptions &renderOptions,
+	const ScenePlug *scene
+)
+{
+	FlatteningInfo results;
+
+	auto prototypePaths = instancer->getPrototypes();
+	auto prototypeIndex = instancer->getPrototypeIndex();
+	if( !prototypePaths || !prototypeIndex )
+	{
+		// Leave everything empty if the source instancer is empty
+		return results;
+	}
+
+	// For each prototype, get a flattened list of descendant locations
+	// with non-empty objects.
+	std::vector< FlattenedPrototype > flattenedPrototypes;
+	flattenedPrototypes.resize( prototypePaths.size() );
+
+	const auto &currentPath = Context::current()->get<ScenePlug::ScenePath>( ScenePlug::scenePathContextName );
+	const ThreadState &threadState = ThreadState::current();
+	tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
+
+	tbb::parallel_for(
+
+		tbb::blocked_range<size_t>( 0, prototypePaths.size() ),
+
+		[&]( const tbb::blocked_range<size_t> &r )
+		{
+			ScenePlug::PathScope prototypeScope( threadState );
+
+			for( size_t prototypeIndex = r.begin(); prototypeIndex != r.end(); ++prototypeIndex )
+			{
+				auto fullPath = GafferScene::Private::PointInstancerAlgo::fullPrototypePath( prototypePaths[prototypeIndex], currentPath );
+				prototypeScope.setPath( &fullPath );
+				if( !scene->existsPlug()->getValue() )
+				{
+					IECore::msg(
+						IECore::Msg::Warning, "PointInstancer", "Prototype `{}` does not exist for instancer `{}`.",
+						ScenePlug::pathToString( fullPath ), ScenePlug::pathToString( currentPath )
+					);
+					continue;
+				}
+
+				flattenedPrototypes[prototypeIndex] = flattenedPrototype( renderOptions, scene, prototypePaths[prototypeIndex], fullPath );
+			}
+
+		},
+
+		taskGroupContext
+	);
+
+	// Each flattened prototype may have multiple chunks to handle different prim var sets. We will
+	// need to flatten the ones with matching prim var sets together. Start by collecting a list of
+	// the possible prim var sets we're using.
+	std::set< PrimVarsMatchKey > usedVarSetKeys;
+	for( auto &flattenedPrototype : flattenedPrototypes )
+	{
+		for( auto &[ key, prototypeChunk ] : flattenedPrototype )
+		{
+			usedVarSetKeys.insert( key );
+		}
+	}
+
+	PointInstancer::VisibilityQuery visibilityQuery( *instancer );
+
+	// For each prim var set, create a result that will allow us to take all the elements from
+	// prototypes with matching prim vars.
+	for( const PrimVarsMatchKey &curVarSetKey : usedVarSetKeys )
+	{
+		FlatteningInfoChunk *curResult = results.try_emplace( curVarSetKey, std::make_unique<FlatteningInfoChunk>() ).first->second.get();
+
+		curResult->flattenedPrototypes.reserve( flattenedPrototypes.size() );
+		std::vector<string> &curFlattenedPrototypeRoots = curResult->flattenedPrototypeRootsData->writable();
+
+		// Combine prototype roots into global list
+		for( auto &flattenedPrototypesForVars : flattenedPrototypes )
+		{
+			auto it = flattenedPrototypesForVars.find( curVarSetKey );
+			if( it == flattenedPrototypesForVars.end() )
+			{
+				curResult->flattenedPrototypes.push_back( nullptr );
+				continue;
+			}
+
+			std::unique_ptr<FlattenedPrototypeChunk> prototypeForThisVarSet = std::move( it->second );
+
+			for( auto &location : prototypeForThisVarSet->locations )
+			{
+				location.index += curFlattenedPrototypeRoots.size();
+			}
+
+			curFlattenedPrototypeRoots.insert(
+				curFlattenedPrototypeRoots.end(),
+				prototypeForThisVarSet->prototypeRoots.begin(), prototypeForThisVarSet->prototypeRoots.end()
+			);
+
+			curResult->flattenedPrototypes.push_back( std::move( prototypeForThisVarSet ) );
+		}
+
+		// Figure out how many points we'll have after flattening and allocate
+		// vertex data for them. Also calculate per-point offsets into the data so
+		// we can fill it in parallel.
+
+		curResult->pointOffsets.reserve( prototypeIndex.size() );
+		size_t numFlattenedPoints = 0;
+		for( size_t pointIndex = 0; pointIndex < prototypeIndex.size(); ++pointIndex )
+		{
+			int protoIndex = prototypeIndex[pointIndex];
+			if(
+				protoIndex >= 0 && (size_t)protoIndex < flattenedPrototypes.size() &&
+				curResult->flattenedPrototypes[protoIndex] &&
+				visibilityQuery.visible( pointIndex )
+			)
+			{
+				curResult->pointOffsets.push_back( numFlattenedPoints );
+				numFlattenedPoints += curResult->flattenedPrototypes[protoIndex]->locations.size();
+			}
+			else
+			{
+				curResult->pointOffsets.push_back( g_hiddenPointOffset );
+			}
+		}
+
+		curResult->numFlattenedPoints = numFlattenedPoints;
+	}
+
+	return results;
+}
+
+IECore::DataPtr createFlattenedPrimitiveVariableData( const PrimitiveVariable &primitiveVariable, size_t flattenedSize )
+{
+	IECore::DataPtr result;
+	IECore::dispatch(
+
+		primitiveVariable.data.get(),
+
+		[&]( auto typedData ) -> void {
+
+			using DataType = remove_const_t<remove_pointer_t<decltype( typedData )>>;
+
+			if constexpr( TypeTraits::IsVectorTypedData<DataType>::value )
+			{
+				typename DataType::Ptr flattenedData = new DataType;
+				flattenedData->writable().resize( flattenedSize );
+				if constexpr( TypeTraits::IsGeometricTypedData<DataType>::value )
+				{
+					flattenedData->setInterpretation( typedData->getInterpretation() );
+				}
+				result = flattenedData;
+			}
+		}
+
+	);
+	return result;
+}
+
+
+// \todo : Copied from TweakPlug.cpp, probably ought to be centralized someewhere
+template< typename T>
+bool constexpr hasZeroConstructor()
+{
+	// Some types, like V3f and Color3f, won't default initialize unless we explicitly
+	// pass 0 to the constructor. Other types don't have a constructor that accepts 0,
+	// so we need to distinguish the two somehow. Currently, I'm using a blacklist of
+	// types that don't need to be initialized to zero ... my rationale is that if a new
+	// type is added, I would rather get a compile error than get uninitialized memory.
+	return !(
+		IECore::TypeTraits::IsBox< T >::value ||
+		IECore::TypeTraits::IsMatrix< T >::value ||
+		IECore::TypeTraits::IsQuat< T >::value ||
+		std::is_same_v< T, IECore::InternedString > ||
+		std::is_same_v< T, std::string >
+	);
+}
+
+// Fill out the primvars for a flattened instancer, based on primvars coming from the instancer and/or
+// the prototypes
+template<class GetPrototypeFunctor>
+void fillPrimVars(
+	const IECoreScene::PointInstancer *instancer,
+	const size_t numPrototypes,
+	GetPrototypeFunctor &&getPrototype,
+	const vector<size_t> &pointOffsets,
+	const size_t numFlattenedPoints,
+	PrimitiveVariableMap &resultMap
+)
+{
+	// List of variables we need to operate on
+	std::vector<InternedString> procVars;
+
+	// To save the caller having to explicitly pass in a variable map, we find the prim vars used by the
+	// prototypes by finding the first valid prototype.
+	const FlattenedPrototypeChunk *firstValidPrototype = nullptr;
+	for( size_t i = 0; i < numPrototypes; i++ )
+	{
+		if( pointOffsets[i] == g_hiddenPointOffset )
+		{
+			continue;
+		}
+
+		firstValidPrototype = getPrototype( i );
+		if( firstValidPrototype )
+		{
+			break;
+		}
+	}
+
+	// Every chunk must have at least one prototype in it
+	assert( firstValidPrototype );
+
+	// Every prototype in the current chunk is required to have the same prim vars, so we can just take
+	// the prim vars from the first one.
+	for( const auto &[name, primitiveVariable] : firstValidPrototype->primVarOverrides )
+	{
+		IECore::DataPtr data = createFlattenedPrimitiveVariableData( primitiveVariable, numFlattenedPoints );
+		if( data )
+		{
+			procVars.push_back( name );
+			resultMap[name] = PrimitiveVariable( primitiveVariable.interpolation, data );
+		}
+	}
+
+	if( instancer )
+	{
+		// If there is an instancer provided, the prim var values it provides for each point are the base
+		// ( and in case of a type conflict, we take the types from the instancer ).
+		for( const auto &[name, primitiveVariable] : instancer->instanceAttributes() )
+		{
+			IECore::DataPtr data = createFlattenedPrimitiveVariableData( primitiveVariable, numFlattenedPoints );
+			if( data )
+			{
+				procVars.push_back( name );
+				resultMap[name] = PrimitiveVariable( primitiveVariable.interpolation, data );
+			}
+		}
+	}
+
+	tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
+
+	std::mutex warningMutex;
+	std::string warning;
+
+	tbb::parallel_for(
+
+		// We use a simple partitioner and set an explicit grain size to guarantee that each task operates
+		// on just one primvar, and the length of data in that primvar it operates on should give us about
+		// one task per thread.
+		tbb::blocked_range2d<size_t, size_t>(
+			0, procVars.size(), 1,
+			0, numPrototypes, ( numPrototypes * procVars.size() ) / tbb::this_task_arena::max_concurrency() + 1
+		),
+
+		[&]( const tbb::blocked_range2d<size_t, size_t> &r )
+		{
+			// We use a simple_partitioner so that every task deals with just one primvar
+			assert( r.rows().end() == r.rows().begin() + 1 );
+
+			const IECore::InternedString &varName = procVars[ r.rows().begin() ];
+
+			Data *resultData = IECore::runTimeCast<Data>( resultMap.find( varName )->second.data.get() );
+			assert( resultData );
+
+			IECore::dispatch(
+
+				resultData,
+
+				[&]( auto typedResultData ) -> void {
+
+					using DataType = remove_const_t<remove_pointer_t<decltype( typedResultData )>>;
+
+					if constexpr( TypeTraits::IsVectorTypedData<DataType>::value )
+					{
+						auto &result = typedResultData->writable();
+
+						std::optional<PrimitiveVariable::IndexedView<typename DataType::ValueType::value_type>> sourceIndexedView;
+						if( instancer )
+						{
+							sourceIndexedView = *instancer->variableIndexedView<DataType>( varName, PrimitiveVariable::Interpolation::Vertex, false );
+						}
+
+						// TODO - it would be easy to deal with std::vector<bool> here - we could just
+						// set the range to be 0 .. numProtoypes if r.cols.begin() == 0, and otherwise exit.
+						// That would give us single threaded processing of bools, avoiding the errors from
+						// the packing of them not being compatible with multiple threads writing at once.
+						// Performance hit wouldn't even really be that bad, because they would still be processed
+						// in parallel with any other primvars. Or alternatively I guess it would probably work
+						// if we just forced the chunk size to be a multiple of 64? But we're probably not supposed
+						// to rely on that.
+						for( size_t pointIndex = r.cols().begin(); pointIndex < r.cols().end(); ++pointIndex )
+						{
+							if( pointOffsets[pointIndex] == g_hiddenPointOffset )
+							{
+								continue;
+							}
+
+							size_t flattenedIndex = pointOffsets[pointIndex];
+
+							const FlattenedPrototypeChunk *p = getPrototype(pointIndex);
+
+							// If flattenedIndex is valid, we must have a prototype.
+							assert( p );
+
+							size_t numFlattenedPoints = p->locations.size();
+
+							if( p->primVarOverrides.size() )
+							{
+								const auto nestedData = p->primVarOverrides.find( varName );
+								if( nestedData != p->primVarOverrides.end() )
+								{
+									const DataType* typedNestedData = IECore::runTimeCast<DataType>(
+										nestedData->second.data.get()
+									);
+									if( typedNestedData )
+									{
+										const auto &nested = typedNestedData->readable();
+										std::copy( nested.begin(), nested.end(), result.begin() + flattenedIndex );
+										continue;
+									}
+
+									std::lock_guard warningLock( warningMutex );
+									warning = fmt::format(
+										"While flattening to render, data type mismatch for \"{}\" between \"{}\" and \"{}\"",
+										varName, DataType::staticTypeName(), nestedData->second.data->typeName()
+									);
+
+									// Since we have mismatched data types, we can't use this primvar - we'll
+									// just leave these elements set to default. There are some Imath types that
+									// aren't initialized by default though, hasZeroConstructor will cover those
+									// and make sure we don't leave things uninitialized.
+									if constexpr( hasZeroConstructor< typename DataType::ValueType::value_type >() )
+									{
+										std::fill(
+											result.begin() + flattenedIndex,
+											result.begin() + flattenedIndex + numFlattenedPoints,
+											typename DataType::ValueType::value_type( 0 )
+										);
+									}
+
+									continue;
+								}
+							}
+
+							// If we didn't find data from a nested instancer that overrides this primvar, then
+							// every point in this range gets the value from sourceIndexedView
+
+							// We only get here if the variable is being set by the prototype or by the instancer.
+							assert( sourceIndexedView );
+
+							std::fill(
+								result.begin() + flattenedIndex,
+								result.begin() + flattenedIndex + numFlattenedPoints,
+								(*sourceIndexedView)[pointIndex]
+							);
+						}
+					}
+				}
+			);
+		},
+
+		tbb::simple_partitioner(),
+		taskGroupContext
+	);
+
+	if( warning.size() )
+	{
+		IECore::msg( IECore::Msg::Warning, "PointInstancer", warning );
+	}
+}
+
+std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( const IECoreScene::PointInstancer *instancer, const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene, const string &rootPath, const ScenePlug::ScenePath &fullRootPath )
+{
+	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene );
+
+	std::vector< std::unique_ptr<FlattenedPrototypeChunk> > results;
+	for( auto &[ key, flatteningPtr ] : flatteningInfo )
+	{
+		const FlatteningInfoChunk &flattening = *flatteningPtr;
+		std::unique_ptr<FlattenedPrototypeChunk> result = std::make_unique<FlattenedPrototypeChunk>();
+
+		// \todo : If we were clever, we could probably avoid a copy of these prototype roots - but it's probably
+		// not the most crucial thing, and this is simpler.
+		result->prototypeRoots = flattening.flattenedPrototypeRootsData->readable();
+
+		result->locations.resize( flattening.numFlattenedPoints );
+
+		// Fill the result, parallelising across points.
+
+		PointInstancer::TransformQuery transformQuery( *instancer );
+
+		auto prototypeIndex = instancer->getPrototypeIndex();
+
+		tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
+
+		tbb::parallel_for(
+
+			tbb::blocked_range<size_t>( 0, prototypeIndex.size() ),
+
+			[&]( const tbb::blocked_range<size_t> &r )
+			{
+
+				for( size_t pointIndex = r.begin(); pointIndex < r.end(); ++pointIndex )
+				{
+					if( flattening.pointOffsets[pointIndex] == g_hiddenPointOffset )
+					{
+						continue;
+					}
+
+					size_t flattenedPointIndex = flattening.pointOffsets[pointIndex];
+					for( const auto &location : flattening.flattenedPrototypes[prototypeIndex[pointIndex]]->locations )
+					{
+						result->locations[flattenedPointIndex].index = location.index;
+						result->locations[flattenedPointIndex].transform = location.transform * transformQuery.transform( pointIndex );
+
+						flattenedPointIndex++;
+					}
+				}
+
+			},
+
+			taskGroupContext
+		);
+
+		fillPrimVars(
+			instancer,
+			prototypeIndex.size(),
+			[&flattening, &prototypeIndex]( size_t i )
+			{
+				return flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+			},
+			flattening.pointOffsets, flattening.numFlattenedPoints, result->primVarOverrides
+		);
+
+		results.push_back( std::move( result ) );
+	}
+
+	return results;
+}
+
+FlattenedPrototype flattenedPrototype(
+	const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene,
+	const string &rootPath, const ScenePlug::ScenePath &fullRootPath
+)
 {
 	std::mutex resultMutex;
-	FlattenedPrototype result;
+	struct LocationResult
+	{
+		std::string path;
+		Imath::M44f transform;
+		std::unique_ptr<FlattenedPrototypeChunk> nestedInstancer;
+	};
+
+	std::vector<LocationResult> intermediateResult;
+
 
 	auto locationFunctor = [&]( const ScenePlug *scene, const ScenePlug::ScenePath &path ) {
 
@@ -237,28 +740,69 @@ FlattenedPrototype flattenedPrototype( const Private::RendererAlgo::RenderOption
 		}
 
 		ConstCompoundObjectPtr fullAttributes = scene->fullAttributes( path );
+		ConstObjectPtr o = scene->objectPlug()->getValue();
 		if( !renderOptions.purposeIncluded( fullAttributes.get() ) )
 		{
 			// Skip this object and continue traversal (purpose can be
 			// overridden lower in the hierarchy to make the children visible
 			// again).
+			if( runTimeCast<const IECoreScene::PointInstancer>( o.get() ) )
+			{
+				// Unless this is in an instancer ... the rule that we don't visit the children
+				// of instancers applies whether or not the instancer is included
+				return false;
+			}
 			return true;
 		}
 
-		ConstObjectPtr o = scene->objectPlug()->getValue();
 		if( runTimeCast<const IECore::NullObject>( o.get() ) )
 		{
 			return true;
 		}
 
 		ScenePlug::ScenePath relativePath( path.begin() + fullRootPath.size(), path.end() );
-		PrototypeLocation prototypeLocation = {
-			relativePath.size() ? rootPath + ScenePlug::pathToString( relativePath ) : rootPath,
-			flattenedTransform( scene, path, fullRootPath.size() )
-		};
+
+		M44f flatTrans = flattenedTransform( scene, path, fullRootPath.size() );
+
+		if( const IECoreScene::PointInstancer *nestedInstancer = runTimeCast<const IECoreScene::PointInstancer>( o.get() ) )
+		{
+			std::vector< std::unique_ptr<FlattenedPrototypeChunk> > nestedSections = flattenedNestedInstancer(
+				nestedInstancer, renderOptions, scene, rootPath, fullRootPath
+			);
+
+			for( auto &nested : nestedSections )
+			{
+				for( std::string &root : nested->prototypeRoots )
+				{
+					root = rootPath + ScenePlug::pathToString( relativePath ) + "/" + root;
+				}
+
+				for( PrototypeLocation &i : nested->locations )
+				{
+					i.transform = i.transform * flatTrans;
+				}
+			}
+
+			std::lock_guard resultLock( resultMutex );
+
+			for( auto &nested : nestedSections )
+			{
+				intermediateResult.push_back( {
+					relativePath.size() ? rootPath + ScenePlug::pathToString( relativePath ) : rootPath,
+					M44f(),
+					std::move( nested )
+				} );
+			}
+
+			return false;
+		}
 
 		std::lock_guard resultLock( resultMutex );
-		result.push_back( prototypeLocation );
+		intermediateResult.push_back( {
+			relativePath.size() ? rootPath + ScenePlug::pathToString( relativePath ) : rootPath,
+			flatTrans,
+			nullptr
+		} );
 
 		return true;
 
@@ -279,53 +823,88 @@ FlattenedPrototype flattenedPrototype( const Private::RendererAlgo::RenderOption
 	// `parallelTraverse()` doesn't guarantee order - sort so we
 	// have a deterministic order for testing and debugging.
 	std::sort(
-		result.begin(), result.end(),
-		[]( const PrototypeLocation &a, const PrototypeLocation &b ) {
+		intermediateResult.begin(), intermediateResult.end(),
+		[]( const LocationResult& a , const LocationResult& b ) {
 			return a.path < b.path;
 		}
 	);
 
-	return result;
-}
+	// Now that we've sorted we can combine our intermediate results into the actual
+	// output.
 
-struct FlattenedPrimitiveVariable
-{
-	using FlattenFunction = std::function<void ( size_t sourceIndex, size_t flattenedIndex, size_t numFlattenedPoints )>;
-	DataPtr data;
-	FlattenFunction flattenFunction;
-};
+	FlattenedPrototype result;
 
-FlattenedPrimitiveVariable createFlattenedPrimitiveVariable( const PrimitiveVariable &primitiveVariable, size_t flattenedSize )
-{
-	FlattenedPrimitiveVariable result;
-	IECore::dispatch(
+	// For results that have prim var overrides, we need to accumulate all the prototypes that are
+	// contributing to that result, so we can merge the prim var values
+	std::map<PrimVarsMatchKey, std::vector<const FlattenedPrototypeChunk*> > contributorsToPrimVars;
 
-		primitiveVariable.data.get(),
-
-		[&]( auto typedData ) -> void {
-
-			using DataType = remove_const_t<remove_pointer_t<decltype( typedData )>>;
-
-			if constexpr( TypeTraits::IsVectorTypedData<DataType>::value )
-			{
-				typename DataType::Ptr flattenedData = new DataType;
-				flattenedData->writable().resize( flattenedSize );
-				result.data = flattenedData;
-				if constexpr( TypeTraits::IsGeometricTypedData<DataType>::value )
-				{
-					flattenedData->setInterpretation( typedData->getInterpretation() );
-				}
-
-				using ElementType = typename DataType::ValueType::value_type;
-				PrimitiveVariable::IndexedView<ElementType> indexedView( primitiveVariable );
-
-				result.flattenFunction = [indexedView, &out=flattenedData->writable()] ( size_t sourceIndex, size_t flattenedIndex, size_t numFlattenedPoints ) {
-					std::fill( out.begin() + flattenedIndex, out.begin() + flattenedIndex + numFlattenedPoints, indexedView[sourceIndex] );
-				};
-			}
+	for( auto &i : intermediateResult )
+	{
+		PrimVarsMatchKey varsMatchKey;
+		if( i.nestedInstancer )
+		{
+			varsMatchKey = primVarsMatchKey( i.nestedInstancer->primVarOverrides );
 		}
 
-	);
+		FlattenedPrototypeChunk *resultForCurrentVars;
+		auto it = result.find( varsMatchKey );
+		if( it != result.end() )
+		{
+			resultForCurrentVars = it->second.get();
+		}
+		else
+		{
+			resultForCurrentVars = result.emplace( varsMatchKey, std::make_unique<FlattenedPrototypeChunk>() ).first->second.get();
+		}
+
+		if( i.nestedInstancer )
+		{
+			if( i.nestedInstancer->primVarOverrides.size() )
+			{
+				contributorsToPrimVars.try_emplace( varsMatchKey ).first->second.push_back( i.nestedInstancer.get() );
+			}
+
+			for( auto &l : i.nestedInstancer->locations )
+			{
+				l.index += resultForCurrentVars->prototypeRoots.size();
+			}
+
+			resultForCurrentVars->locations.insert( resultForCurrentVars->locations.end(), i.nestedInstancer->locations.begin(),  i.nestedInstancer->locations.end() );
+			resultForCurrentVars->prototypeRoots.insert( resultForCurrentVars->prototypeRoots.end(), i.nestedInstancer->prototypeRoots.begin(), i.nestedInstancer->prototypeRoots.end() );
+		}
+		else
+		{
+			resultForCurrentVars->locations.push_back( { i.transform, (int)resultForCurrentVars->prototypeRoots.size() } );
+			resultForCurrentVars->prototypeRoots.push_back( i.path );
+		}
+	}
+
+
+	vector<size_t> pointOffsets;
+
+	for( auto &[ key, contributors ] : contributorsToPrimVars )
+	{
+		pointOffsets.resize( 0 );
+		pointOffsets.reserve( contributors.size() );
+
+		size_t numFlattenedPoints = 0;
+		for( const auto &i : contributors )
+		{
+			pointOffsets.push_back( numFlattenedPoints );
+			numFlattenedPoints += i->locations.size();
+		}
+
+		fillPrimVars(
+			nullptr,
+			contributors.size(),
+			[&contributors]( size_t i )
+			{
+				return contributors[ i ];
+			},
+			pointOffsets, numFlattenedPoints, result[ key ]->primVarOverrides
+		);
+	}
+
 	return result;
 }
 
@@ -437,191 +1016,120 @@ void extractScaleAndOrientation( const M44f &m, V3f &scale, Quatf &orientation )
 
 } // namespace
 
-IECoreScene::PointInstancerPtr Private::PointInstancerAlgo::flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene )
+std::vector<IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene )
 {
-	auto prototypePaths = instancer->getPrototypes();
-	auto prototypeIndex = instancer->getPrototypeIndex();
+	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene );
 
-	if( !prototypePaths || !prototypeIndex )
+	if( !flatteningInfo.size() )
 	{
-		return instancer->copy();
+		return {};
 	}
 
-	// For each prototype, get a flattened list of descendant locations
-	// with non-empty objects.
+	std::vector< PointInstancerPtr > results;
 
-	vector<FlattenedPrototype> flattenedPrototypes;
-	flattenedPrototypes.resize( prototypePaths.size() );
-
-	const auto &currentPath = Context::current()->get<ScenePlug::ScenePath>( ScenePlug::scenePathContextName );
-	const ThreadState &threadState = ThreadState::current();
-	tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
-
-	tbb::parallel_for(
-
-		tbb::blocked_range<size_t>( 0, prototypePaths.size() ),
-
-		[&]( const tbb::blocked_range<size_t> &r )
+	for( auto &[ key, flatteningPtr ] : flatteningInfo )
+	{
+		const FlatteningInfoChunk &flattening = *flatteningPtr;
+		if( !flattening.numFlattenedPoints )
 		{
-			ScenePlug::PathScope prototypeScope( threadState );
+			continue;
+		}
 
-			for( size_t prototypeIndex = r.begin(); prototypeIndex != r.end(); ++prototypeIndex )
+		PointInstancerPtr result = new PointInstancer( flattening.numFlattenedPoints );
+		result->setPrototypes( flattening.flattenedPrototypeRootsData );
+
+		IntVectorDataPtr flattenedPrototypeIndicesData = new IntVectorData;
+		result->setPrototypeIndex( flattenedPrototypeIndicesData );
+		auto &flattenedPrototypeIndices = flattenedPrototypeIndicesData->writable();
+		flattenedPrototypeIndices.resize( flattening.numFlattenedPoints );
+
+		V3fVectorDataPtr flattenedPositionData = new V3fVectorData;
+		result->setPosition( flattenedPositionData );
+		auto &flattenedPosition = flattenedPositionData->writable();
+		flattenedPosition.resize( flattening.numFlattenedPoints );
+
+		V3fVectorDataPtr flattenedScaleData = new V3fVectorData;
+		result->setScale( flattenedScaleData );
+		auto &flattenedScale = flattenedScaleData->writable();
+		flattenedScale.resize( flattening.numFlattenedPoints );
+
+		QuatfVectorDataPtr flattenedOrientationData = new QuatfVectorData;
+		result->setOrientation( flattenedOrientationData );
+		auto &flattenedOrientation = flattenedOrientationData->writable();
+		flattenedOrientation.resize( flattening.numFlattenedPoints );
+
+		Int64VectorDataPtr flattenedIDData;
+		vector<int64_t> *flattenedID = nullptr;
+		auto id = instancer->getID();
+		if( id )
+		{
+			flattenedIDData = new Int64VectorData();
+			result->setID( flattenedIDData );
+			flattenedID = &flattenedIDData->writable();
+			flattenedID->resize( flattening.numFlattenedPoints );
+		}
+
+		// Fill the standard vertex data, parallelising across points.
+
+		PointInstancer::TransformQuery transformQuery( *instancer );
+
+		auto prototypeIndex = instancer->getPrototypeIndex();
+
+		tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
+
+		tbb::parallel_for(
+
+			tbb::blocked_range<size_t>( 0, prototypeIndex.size() ),
+
+			[&]( const tbb::blocked_range<size_t> &r )
 			{
-				auto fullPath = fullPrototypePath( prototypePaths[prototypeIndex], currentPath );
-				prototypeScope.setPath( &fullPath );
-				if( !scene->existsPlug()->getValue() )
+
+				for( size_t pointIndex = r.begin(); pointIndex < r.end(); ++pointIndex )
 				{
-					IECore::msg(
-						IECore::Msg::Warning, "PointInstancer", "Prototype `{}` does not exist for instancer `{}`.",
-						ScenePlug::pathToString( fullPath ), ScenePlug::pathToString( currentPath )
-					);
-					continue;
-				}
-
-				flattenedPrototypes[prototypeIndex] = flattenedPrototype( renderOptions, scene, prototypePaths[prototypeIndex], fullPath );
-			}
-
-		},
-
-		taskGroupContext
-	);
-
-	// Assign indices to flattened prototypes.
-
-	StringVectorDataPtr flattenedPrototypeRootsData = new StringVectorData;
-	auto &flattenedPrototypeRoots = flattenedPrototypeRootsData->writable();
-	int offset = 0;
-	for( auto &flattenedPrototype : flattenedPrototypes )
-	{
-		for( auto &location : flattenedPrototype )
-		{
-			location.index = offset++;
-			flattenedPrototypeRoots.push_back( location.path );
-		}
-	}
-
-	// Figure out how many points we'll have after flattening and allocate
-	// vertex data for them. Also calculate per-point offsets into the data so
-	// we can fill it in parallel.
-
-	PointInstancer::VisibilityQuery visibilityQuery( *instancer );
-
-	vector<size_t> pointOffsets; pointOffsets.reserve( prototypeIndex.size() );
-	size_t numFlattenedPoints = 0;
-	const size_t hiddenPointOffset = std::numeric_limits<size_t>::max(); // Sentinel to indicate a point has been hidden.
-	for( size_t pointIndex = 0; pointIndex < prototypeIndex.size(); ++pointIndex )
-	{
-		if(
-			prototypeIndex[pointIndex] >= 0 &&
-			(size_t)prototypeIndex[pointIndex] < flattenedPrototypes.size() &&
-			visibilityQuery.visible( pointIndex )
-		)
-		{
-			pointOffsets[pointIndex] = numFlattenedPoints;
-			numFlattenedPoints += flattenedPrototypes[prototypeIndex[pointIndex]].size();
-		}
-		else
-		{
-			pointOffsets[pointIndex] = hiddenPointOffset;
-		}
-	}
-
-	PointInstancerPtr result = new PointInstancer( numFlattenedPoints );
-	result->setPrototypes( flattenedPrototypeRootsData );
-
-	IntVectorDataPtr flattenedPrototypeIndicesData = new IntVectorData;
-	result->setPrototypeIndex( flattenedPrototypeIndicesData );
-	auto &flattenedPrototypeIndices = flattenedPrototypeIndicesData->writable();
-	flattenedPrototypeIndices.resize( numFlattenedPoints );
-
-	V3fVectorDataPtr flattenedPositionData = new V3fVectorData;
-	result->setPosition( flattenedPositionData );
-	auto &flattenedPosition = flattenedPositionData->writable();
-	flattenedPosition.resize( numFlattenedPoints );
-
-	V3fVectorDataPtr flattenedScaleData = new V3fVectorData;
-	result->setScale( flattenedScaleData );
-	auto &flattenedScale = flattenedScaleData->writable();
-	flattenedScale.resize( numFlattenedPoints );
-
-	QuatfVectorDataPtr flattenedOrientationData = new QuatfVectorData;
-	result->setOrientation( flattenedOrientationData );
-	auto &flattenedOrientation = flattenedOrientationData->writable();
-	flattenedOrientation.resize( numFlattenedPoints );
-
-	Int64VectorDataPtr flattenedIDData;
-	vector<int64_t> *flattenedID = nullptr;
-	auto id = instancer->getID();
-	if( id )
-	{
-		flattenedIDData = new Int64VectorData();
-		result->setID( flattenedIDData );
-		flattenedID = &flattenedIDData->writable();
-		flattenedID->resize( numFlattenedPoints );
-	}
-
-	vector<FlattenedPrimitiveVariable::FlattenFunction> primitiveVariableFunctions;
-	for( const auto &[name, primitiveVariable] : instancer->instanceAttributes() )
-	{
-		FlattenedPrimitiveVariable f = createFlattenedPrimitiveVariable( primitiveVariable, numFlattenedPoints );
-		if( f.data )
-		{
-			primitiveVariableFunctions.push_back( f.flattenFunction );
-			result->variables[name] = PrimitiveVariable( primitiveVariable.interpolation, f.data );
-		}
-	}
-
-	// Fill the vertex data, parallelising across points.
-
-	PointInstancer::TransformQuery transformQuery( *instancer );
-
-	tbb::parallel_for(
-
-		tbb::blocked_range<size_t>( 0, prototypeIndex.size() ),
-
-		[&]( const tbb::blocked_range<size_t> &r )
-		{
-
-			for( size_t pointIndex = r.begin(); pointIndex < r.end(); ++pointIndex )
-			{
-				if( pointOffsets[pointIndex] == hiddenPointOffset )
-				{
-					continue;
-				}
-
-				size_t flattenedPointIndex = pointOffsets[pointIndex];
-				for( const auto &location : flattenedPrototypes[prototypeIndex[pointIndex]] )
-				{
-					flattenedPrototypeIndices[flattenedPointIndex] = location.index;
-
-					M44f m = location.transform * transformQuery.transform( pointIndex );
-					flattenedPosition[flattenedPointIndex] = m.translation();
-
-					extractScaleAndOrientation( m, flattenedScale[flattenedPointIndex], flattenedOrientation[flattenedPointIndex] );
-
-					if( flattenedID )
+					if( flattening.pointOffsets[pointIndex] == g_hiddenPointOffset )
 					{
-						(*flattenedID)[flattenedPointIndex] = id[pointIndex];
+						continue;
 					}
 
-					flattenedPointIndex++;
+					size_t flattenedPointIndex = flattening.pointOffsets[pointIndex];
+					for( const auto &location : flattening.flattenedPrototypes[prototypeIndex[pointIndex]]->locations )
+					{
+						flattenedPrototypeIndices[flattenedPointIndex] = location.index;
+
+						M44f m = location.transform * transformQuery.transform( pointIndex );
+						flattenedPosition[flattenedPointIndex] = m.translation();
+
+						extractScaleAndOrientation( m, flattenedScale[flattenedPointIndex], flattenedOrientation[flattenedPointIndex] );
+
+						if( flattenedID )
+						{
+							(*flattenedID)[flattenedPointIndex] = id[pointIndex];
+						}
+
+						flattenedPointIndex++;
+					}
 				}
 
-				for( const auto &f : primitiveVariableFunctions )
-				{
-					/// \todo Investigate the `std::function` call overhead,
-					/// which we are paying for each source point. We might be
-					/// faster dispatching per primitive variable instead, but
-					/// then we would need a different approach to the
-					/// threading.
-					f( pointIndex, pointOffsets[pointIndex], flattenedPrototypes[prototypeIndex[pointIndex]].size() );
-				}
-			}
+			},
 
-		},
+			taskGroupContext
+		);
 
-		taskGroupContext
-	);
 
-	return result;
+		fillPrimVars(
+			instancer,
+			prototypeIndex.size(),
+			[&flattening, &prototypeIndex]( size_t i )
+			{
+				return flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+			},
+			flattening.pointOffsets, flattening.numFlattenedPoints, result->variables
+		);
+
+		results.push_back( result );
+	}
+
+	// TODO - should we merge results if two have same primvar set?
+
+	return results;
 }

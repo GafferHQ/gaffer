@@ -34,7 +34,9 @@
 #
 ##########################################################################
 
+import collections
 import math
+import random
 
 import imath
 
@@ -195,15 +197,136 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			# properly by `flatten()`.
 			self.assertEqual( GafferScene.Private.PointInstancerAlgo.prototypesHash( pointInstancerNode["out"] ), IECore.MurmurHash() )
 
+	def naiveExpand( self, pointInstancer, scenePlug, path, renderOptions, alreadyFlattened ):
+		# A Python implementation of a maximally simple ( and very inefficient ) expansion/flattening,
+		# which fully baked primvars into attributes at each instancer.
+		# The optimized expansion by flatten() should give the same results, but much faster.
+
+		result = []
+		NaiveResult = collections.namedtuple( "NaiveResult", [ "prototype", "matrix", "attributes" ] )
+
+		def recursiveChildren( scenePath, result ) :
+
+			a = scenePlug.fullAttributes( scenePath )
+			if not a.get( "scene:visible", True ).value:
+				return
+
+			o = scenePlug.object( scenePath )
+			if renderOptions.purposeIncluded( a ):
+				result.append( ( scenePath, o ) )
+
+			if isinstance( o, IECoreScene.PointInstancer ):
+				return
+
+			childNames = scenePlug.childNames( scenePath, _copy = False )
+
+			for childName in childNames :
+
+				childPath = IECore.InternedStringVectorData( scenePath )
+				childPath.append( childName )
+
+				recursiveChildren( childPath, result )
+
+
+		visibilityQuery = IECoreScene.PointInstancer.VisibilityQuery( pointInstancer )
+		for i in range( len( pointInstancer.getPosition() ) ):
+			scale = imath.M44f()
+			translate = imath.M44f()
+			translate.setTranslation( pointInstancer.getPosition()[i] )
+			rotate = imath.M44f()
+			if pointInstancer.getScale():
+				scale.setScale( pointInstancer.getScale()[i] )
+			if pointInstancer.getOrientation():
+				rotate = pointInstancer.getOrientation()[i].toMatrix44()
+			m = scale * rotate * translate
+
+			protoIndex = pointInstancer.getPrototypeIndex()[i]
+			if not (
+				protoIndex >= 0 and protoIndex < len( pointInstancer.getPrototypes() ) and
+				visibilityQuery.visible( i )
+			):
+				continue
+
+			prototype = path + "/" + pointInstancer.getPrototypes()[ protoIndex ]
+
+			attributes = {}
+			for attrName, primVar in pointInstancer.instanceAttributes().items():
+				attributes[attrName] = primVar.expandedData()[i]
+
+			if alreadyFlattened:
+				prototypePaths = [ ( prototype, scenePlug.object( prototype ) ) ]
+
+				if not isinstance( scenePlug.object( prototype ), IECore.NullObject ):
+					result.append( NaiveResult( GafferScene.ScenePlug.pathToString( prototype ), m, attributes ))
+			else:
+				parentPath = GafferScene.ScenePlug.stringToPath( prototype )
+				parentPath.resize( parentPath.size() - 1 )
+				parentInverseTransform = scenePlug.fullTransform( parentPath ).inverse()
+				prototypePaths = []
+				recursiveChildren( GafferScene.ScenePlug.stringToPath( prototype ), prototypePaths )
+				for proto, protoObj in prototypePaths:
+					protoTransform = scenePlug.fullTransform( proto ) * parentInverseTransform
+
+					protoStr = GafferScene.ScenePlug.pathToString( proto )
+					if isinstance( protoObj, IECore.NullObject ):
+						pass
+					elif isinstance( protoObj, IECoreScene.PointInstancer ):
+						nested = self.naiveExpand( protoObj, scenePlug, protoStr, renderOptions, False )
+						for j in nested:
+							result.append( NaiveResult(
+								j.prototype,
+								j.matrix * protoTransform * m,
+								{ **attributes, **j.attributes }
+							))
+					else:
+						result.append( NaiveResult( protoStr, protoTransform * m, attributes ))
+
+		return result
+
+	# Assert that flatten() on the provided scene produces the same result as our naive Python implementation
+	def assertMatchesNaiveFlatten( self, scenePlug, path, renderOptions = GafferScene.Private.RendererAlgo.RenderOptions() ):
+		pointInstancer = scenePlug.object( path )
+
+		with Gaffer.Context() as context :
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( path )
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				pointInstancer, renderOptions, scenePlug
+			)
+
+		result = sum( [ self.naiveExpand( f, scenePlug, path, renderOptions, True ) for f in flattened ], [] )
+
+		expectedResult = self.naiveExpand( pointInstancer, scenePlug, path, renderOptions, False )
+		self.assertEqual( len( result ), len( expectedResult ) )
+
+		positions = IECore.V3fVectorData( [ i.matrix.translation() for i in result ] )
+		lookupByPosition = IECore.V3fTree( positions )
+
+		for i in range( len( positions ) ):
+			# We force the positions of all our test data to be unique - if this fails, it isn't a bug
+			# PointInstancerAlgo, but it means our test data is set up wrong so that this test can't run
+			# correctly
+			self.assertEqual( lookupByPosition.nearestNeighbour( positions[i] ), i )
+
+		for expected in expectedResult:
+			nearest = result[ lookupByPosition.nearestNeighbour( expected.matrix.translation() ) ]
+
+			self.assertEqual( nearest.prototype, expected.prototype )
+			if not nearest.matrix.equalWithAbsError( expected.matrix, 0.00001 ):
+				# If equalWithRelError fails, throw an error that shows the difference
+				self.assertEqual( nearest.matrix, expected.matrix )
+			self.assertEqual( nearest.attributes, expected.attributes )
+
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlatten( self ) :
 
 		prototype1 = self.PrototypeGroup()
 		prototype1["name"].setValue( "prototype1" )
-		prototype1["sphereTransform"]["translate"].setValue( imath.V3f( 1, 0, 0 ) )
+		prototype1["planeTransform"]["translate"].setValue( imath.V3f( 1, 0, 0 ) )
+		prototype1["sphereTransform"]["translate"].setValue( imath.V3f( 2, 0, 0 ) )
 		prototype2 = self.PrototypeGroup()
 		prototype2["name"].setValue( "prototype2" )
 		prototype2["planeEnabled"].setValue( False )
+		prototype2["sphereTransform"]["translate"].setValue( imath.V3f( 2, 0, 0 ) )
 
 		prototypeGroup = GafferScene.Group()
 		prototypeGroup["name"].setValue( "prototypes" )
@@ -244,7 +367,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -264,10 +387,10 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				list( flattened.getPosition() ),
 				[
 					imath.V3f( 1, 2, 3 ),
-					imath.V3f( 1, 2, 3 ),
 					imath.V3f( 2, 2, 3 ),
+					imath.V3f( 3, 2, 3 ),
 					imath.V3f( 1, 0, 0 ),
-					imath.V3f( 1, 0, 0 ),
+					imath.V3f( 3, 0, 0 ),
 				]
 			)
 
@@ -279,6 +402,8 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				flattened["v3fPrimitiveVariable"].data,
 				IECore.V3fVectorData( [ imath.V3f( 0 ), imath.V3f( 0 ), imath.V3f( 0 ), imath.V3f( 1 ), imath.V3f( 1 ) ], IECore.GeometricData.Interpretation.Normal )
 			)
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenIncludesRootTransform( self ) :
@@ -311,7 +436,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 			self.assertEqual( flattened.numPoints, 2 )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
 
@@ -324,6 +449,8 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					# we can use the handy `fullTransform()` method instead.
 					parent["out"].fullTransform( "/instancer/prototype/sphere" ) * imath.M44f().translate( point )
 				)
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenFilteredByPurpose( self ) :
@@ -360,28 +487,28 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 						pointInstancer, options, parent["out"]
 					)
 
-					self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
-					self.assertTrue( flattened.arePrimitiveVariablesValid() )
-
 					if spherePurpose == "proxy" :
-						self.assertEqual( flattened.numPoints, 2 )
+						self.assertTrue( isinstance( flattened[0], IECoreScene.PointInstancer ) )
+						self.assertTrue( flattened[0].arePrimitiveVariablesValid() )
+
+						self.assertEqual( flattened[0].numPoints, 2 )
 						self.assertEqual(
-							list( flattened.getPrototypes() ),
+							list( flattened[0].getPrototypes() ),
 							[
 								"prototype/sphere",
 							]
 						)
 						self.assertEqual(
-							list( flattened.getPosition() ),
+							list( flattened[0].getPosition() ),
 							[
 								imath.V3f( 1, 2, 3 ),
 								imath.V3f( 1, 0, 0 ),
 							]
 						)
 					else :
-						self.assertEqual( flattened.numPoints, 0 )
-						self.assertEqual( len( flattened.getPrototypes() ), 0 )
-						self.assertEqual( len( flattened.getPosition() ), 0 )
+						self.assertEqual( len( flattened ), 0 )
+
+					self.assertMatchesNaiveFlatten( parent["out"], "/instancer", options )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenFilteredByVisibility( self ) :
@@ -410,7 +537,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -418,11 +545,14 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual( flattened.numPoints, 10 )
 			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( i ) for i in range( 1, 20, 2 ) ] )
 
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenFilteredByPrototypeVisibility( self ) :
 
 		prototype = self.PrototypeGroup()
 		prototype["sphereVisible"].setValue( False )
+		prototype["planeTransform"]["translate"].setValue( imath.V3f( 1, 0, 0 ) )
 
 		pointInstancer = IECoreScene.PointInstancer( 1 )
 		pointInstancer.setPosition( IECore.V3fVectorData( [ imath.V3f( 0 ) ] ) )
@@ -444,15 +574,17 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
 
 			self.assertEqual( flattened.numPoints, 2 )
-			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( 0 ) ] * 2 )
+			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( 0 ), imath.V3f( 1, 0, 0 ) ] )
 			self.assertEqual( list( flattened.getPrototypeIndex() ), [ 0, 1 ] )
 			self.assertEqual( list( flattened.getPrototypes() ), [ "prototype/cube", "prototype/plane" ] )
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithMissingPrototype( self ) :
@@ -475,10 +607,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions( pointInstancerNode["out"] ), pointInstancerNode["out"]
 				)
 
-			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
-			self.assertTrue( flattened.arePrimitiveVariablesValid() )
-			self.assertEqual( flattened.numPoints, 0 )
-			self.assertEqual( len( flattened.getPrototypes() ), 0 )
+			self.assertEqual( flattened, [] )
 
 			self.assertEqual( len( mh.messages ), 1 )
 			self.assertEqual( mh.messages[0].level, IECore.Msg.Level.Warning )
@@ -515,7 +644,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -524,6 +653,8 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				list( flattened["prototypeRoots"].data ),
 				[ "prototypes/sphere" ]
 			)
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithOutOfRangePrototypeIndex( self ) :
@@ -556,7 +687,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -570,6 +701,8 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				list( flattened.getPosition() ),
 				[ imath.V3f( 1 ) ]
 			)
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithoutPrototypes( self ) :
@@ -590,16 +723,14 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), pointInstancerNode["out"]
 			)
 
-			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
-			self.assertTrue( flattened.arePrimitiveVariablesValid() )
-			self.assertEqual( flattened.numPoints, 1 )
-			self.assertNotIn( "prototypeRoots", flattened )
-			self.assertEqual( flattened, pointInstancer )
+			self.assertEqual( flattened, [] )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenIDs( self ) :
 
 		prototype = self.PrototypeGroup()
+		prototype["planeTransform"]["translate"].setValue( imath.V3f( 1, 0, 0 ) )
+		prototype["sphereTransform"]["translate"].setValue( imath.V3f( 2, 0, 0 ) )
 
 		pointInstancer = IECoreScene.PointInstancer( 2 )
 		pointInstancer.setPosition( IECore.V3fVectorData( [ imath.V3f( 1, 2, 3 ), imath.V3f( 1, 0, 0 ) ] ) )
@@ -622,12 +753,14 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertEqual(
 				list( flattened.getID() ),
 				[ 102, 102, 102, 56, 56, 56 ]
 			)
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithZeroPointScale( self ) :
@@ -661,13 +794,15 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
 			self.assertEqual( flattened.numPoints, 1 )
 			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( 1, 2, 3 ) ] )
 			self.assertEqual( list( flattened.getScale() ), [ imath.V3f( 0 ) ] )
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithZeroPrototypeScale( self ) :
@@ -701,13 +836,15 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
 			self.assertEqual( flattened.numPoints, 1 )
 			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( 1, 2, 3 ) ] )
 			self.assertEqual( list( flattened.getScale() ), [ imath.V3f( 0 ) ] )
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithZeroScaleInOneDimension( self ) :
@@ -746,7 +883,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)
+			)[0]
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -760,6 +897,8 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			# intact, rather than being corrupted by the zero-scaled axis.
 			expectedOrientation = imath.Quatf().setAxisAngle( imath.V3f( 0, 0, 1 ), math.radians( 90 ) )
 			self.assertEqualWithAbsError( flattened.getOrientation()[0], expectedOrientation, 0.00001 )
+
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenWithMorePrototypesThanWorkerConcurrency( self ) :
@@ -809,8 +948,515 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), instancer["out"]
-			)
+			)[0]
 
 			self.assertEqual(
 				len( flattened.getPrototypes() ), numPrototypes * numMeshesInPrototype
 			)
+
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenSimpleNestedInstancer( self ) :
+
+		pointsCube = GafferScene.Cube()
+		leafCube = GafferScene.Cube()
+		leafCube["dimensions"].setValue( imath.V3f( 0.5 ) )
+
+		cubeFilter = GafferScene.PathFilter()
+		cubeFilter["paths"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+		innerPointInstancer = GafferScene.PointInstancer()
+		innerPointInstancer["in"].setInput( pointsCube["out"] )
+		innerPointInstancer["filter"].setInput( cubeFilter["out"] )
+		innerPointInstancer["prototypes"].setInput( leafCube["out"] )
+		innerPointInstancer["out"].setInput( innerPointInstancer["BoxOut"]["__out"] )
+		innerPointInstancer["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+		planeWithID = IECoreScene.MeshPrimitive.createPlane( imath.Box2f( imath.V2f( -1 ), imath.V2f( 1 ) ) )
+		planeWithID["instanceId"] = IECoreScene.PrimitiveVariable(
+			IECoreScene.PrimitiveVariable.Interpolation.Vertex, IECore.Int64VectorData( [ 0, 1, 2, 3 ] )
+		)
+
+		planeWithIDNode = GafferScene.ObjectToScene()
+		planeWithIDNode["object"].setValue( planeWithID )
+		planeWithIDNode["name"].setValue( "plane" )
+
+		planeFilter = GafferScene.PathFilter()
+		planeFilter["paths"].setValue( IECore.StringVectorData( [ '/plane' ] ) )
+		outerPointInstancer = GafferScene.PointInstancer()
+		outerPointInstancer["in"].setInput( planeWithIDNode["out"] )
+		outerPointInstancer["filter"].setInput( planeFilter["out"] )
+		outerPointInstancer["prototypes"].setInput( innerPointInstancer["out"] )
+		outerPointInstancer["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/plane" )
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				outerPointInstancer["out"].object( "/plane" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				outerPointInstancer["out"]
+			)
+
+
+		self.assertEqual( len( flattened ), 1 )
+		self.assertEqual( flattened[0].numPoints, 32 )
+		self.assertEqual( list( flattened[0].getPosition() ), [ imath.V3f( top[0], top[1], 0 ) + c for top in [(-1,-1), (1,-1), (-1,1), ( 1, 1 )] for c in pointsCube["out"].object( "/cube" )["P"].data ] )
+		self.assertEqual( list( flattened[0].getID() ), sum( [ [i]*8 for i in range( 4 ) ], [] ) )
+
+		self.assertMatchesNaiveFlatten( outerPointInstancer["out"], "/plane" )
+
+	class ComplexNestedInstancer( GafferScene.SceneNode ) :
+
+		def __init__( self, name = "ComplexNestedInstancer" ) :
+			# Set up a hierararchy of instancers which will allow us to have primvars being combined in
+			# different ways at different levels
+
+			GafferScene.SceneNode.__init__( self, name )
+
+			self["tripleNestedInnerPoints"] = GafferScene.Sphere()
+			self["tripleNestedInnerPoints"]["radius"].setValue( 0.36 )
+			self["tripleNestedInnerPoints"]["divisions"].setValue( imath.V2i( 3, 6 ) )
+
+			self["tripleNestedInnerFilter"] = GafferScene.PathFilter()
+			self["tripleNestedInnerFilter"]["paths"].setValue( IECore.StringVectorData( [ '/sphere' ] ) )
+
+			self["tripleNestedInnerShuffle"] = GafferScene.ShufflePrimitiveVariables()
+			self["tripleNestedInnerShuffle"]["in"].setInput( self["tripleNestedInnerPoints"]["out"] )
+			self["tripleNestedInnerShuffle"]["filter"].setInput( self["tripleNestedInnerFilter"]["out"] )
+			self["tripleNestedInnerShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "P", "testVarA" ) )
+			self["tripleNestedInnerShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "uv", "testVarB" ) )
+
+			self["tripleNestedInnerResample"] = GafferScene.ResamplePrimitiveVariables()
+			self["tripleNestedInnerResample"]["in"].setInput( self["tripleNestedInnerShuffle"]["out"] )
+			self["tripleNestedInnerResample"]["filter"].setInput( self["tripleNestedInnerFilter"]["out"] )
+			self["tripleNestedInnerResample"]["names"].setValue( 'testVarB' )
+
+			self["tripleNestedInnerPrototype"] = GafferScene.Sphere()
+			self["tripleNestedInnerPrototype"]["radius"].setValue( 0.1 )
+
+			self["tripleNestedInnerInstancer"] = GafferScene.PointInstancer()
+			self["tripleNestedInnerInstancer"]["in"].setInput( self["tripleNestedInnerResample"]["out"] )
+			self["tripleNestedInnerInstancer"]["filter"].setInput( self["tripleNestedInnerFilter"]["out"] )
+			self["tripleNestedInnerInstancer"]["prototypes"].setInput( self["tripleNestedInnerPrototype"]["out"] )
+			self["tripleNestedInnerInstancer"]["out"].setInput( self["tripleNestedInnerInstancer"]["BoxOut"]["__out"] )
+			self["tripleNestedInnerInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [ '/sphere' ] ) )
+
+			self["tripleNestedMiddlePoints"] = GafferScene.Cube()
+			self["tripleNestedMiddlePoints"]["transform"]["translate"].setValue( imath.V3f( 0, 1.65, 0 ) )
+			self["tripleNestedMiddleFilter"] = GafferScene.PathFilter()
+
+			self["tripleNestedMiddleShuffle"] = GafferScene.ShufflePrimitiveVariables()
+			self["tripleNestedMiddleShuffle"]["in"].setInput( self["tripleNestedMiddlePoints"]["out"] )
+			self["tripleNestedMiddleShuffle"]["filter"].setInput( self["tripleNestedMiddleFilter"]["out"] )
+			self["tripleNestedMiddleShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "P", "testVarA" ) )
+			self["tripleNestedMiddleShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "uv", "testVarB" ) )
+
+			self["tripleNestedMiddleResample"] = GafferScene.ResamplePrimitiveVariables()
+			self["tripleNestedMiddleResample"]["in"].setInput( self["tripleNestedMiddleShuffle"]["out"] )
+			self["tripleNestedMiddleResample"]["filter"].setInput( self["tripleNestedMiddleFilter"]["out"] )
+			self["tripleNestedMiddleResample"]["names"].setValue( 'testVarB' )
+
+			self["tripleNestedMiddlePrototype"] = GafferScene.Cube()
+			self["tripleNestedMiddlePrototype"]["dimensions"].setValue( imath.V3f( 0.5 ) )
+			self["tripleNestedMiddleFilter"]["paths"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+			self["tripleNestedMiddlePrototypeParent"] = GafferScene.Parent()
+			self["tripleNestedMiddlePrototypeParent"]["in"].setInput( self["tripleNestedMiddlePrototype"]["out"] )
+			self["tripleNestedMiddlePrototypeParent"]["parent"].setValue( '/cube' )
+			self["tripleNestedMiddlePrototypeParent"]["children"][0].setInput( self["tripleNestedInnerInstancer"]["out"] )
+
+			self["tripleNestedMiddleInstancer"] = GafferScene.PointInstancer()
+			self["tripleNestedMiddleInstancer"]["in"].setInput( self["tripleNestedMiddleResample"]["out"] )
+			self["tripleNestedMiddleInstancer"]["filter"].setInput( self["tripleNestedMiddleFilter"]["out"] )
+			self["tripleNestedMiddleInstancer"]["prototypes"].setInput( self["tripleNestedMiddlePrototypeParent"]["out"] )
+			self["tripleNestedMiddleInstancer"]["out"].setInput( self["tripleNestedMiddleInstancer"]["BoxOut"]["__out"] )
+			self["tripleNestedMiddleInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+			self["doubleNestedPoints"] = GafferScene.Plane()
+			self["doubleNestedPoints"]["transform"]["translate"].setValue( imath.V3f( 0, 0, 1.1 ) )
+
+			self["doubleNestedFilter"] = GafferScene.PathFilter()
+			self["doubleNestedFilter"]["paths"].setValue( IECore.StringVectorData( [ '/plane' ] ) )
+
+			self["doubleNestedShuffle"] = GafferScene.ShufflePrimitiveVariables()
+			self["doubleNestedShuffle"]["in"].setInput( self["doubleNestedPoints"]["out"] )
+			self["doubleNestedShuffle"]["filter"].setInput( self["doubleNestedFilter"]["out"] )
+			self["doubleNestedShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "P", "testVarA" ) )
+			self["doubleNestedShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "uv", "testVarB" ) )
+
+			self["doubleNestedResample"] = GafferScene.ResamplePrimitiveVariables()
+			self["doubleNestedResample"]["in"].setInput( self["doubleNestedShuffle"]["out"] )
+			self["doubleNestedResample"]["filter"].setInput( self["doubleNestedFilter"]["out"] )
+			self["doubleNestedResample"]["names"].setValue( 'testVarB' )
+
+			self["doubleNestedInnerPrototype"] = GafferScene.Cube()
+			self["doubleNestedInnerPrototype"]["dimensions"].setValue( imath.V3f( 0.5, 0.25, 0.25 ) )
+
+			self["doubleNestedInstancer"] = GafferScene.PointInstancer()
+			self["doubleNestedInstancer"]["in"].setInput( self["doubleNestedResample"]["out"] )
+			self["doubleNestedInstancer"]["filter"].setInput( self["doubleNestedFilter"]["out"] )
+			self["doubleNestedInstancer"]["prototypes"].setInput( self["doubleNestedInnerPrototype"]["out"] )
+			self["doubleNestedInstancer"]["out"].setInput( self["doubleNestedInstancer"]["BoxOut"]["__out"] )
+			self["doubleNestedInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+			self["firstLevelPrototype"] = GafferScene.Sphere()
+			self["firstLevelPrototype"]["divisions"].setValue( imath.V2i( 3, 6 ) )
+
+			self["firstLevelGroup"] = GafferScene.Group()
+			self["firstLevelGroup"]["in"][0].setInput( self["tripleNestedMiddleInstancer"]["out"] )
+			self["firstLevelGroup"]["in"][1].setInput( self["firstLevelPrototype"]["out"] )
+			self["firstLevelGroup"]["in"][2].setInput( self["doubleNestedInstancer"]["out"] )
+
+			self["basePoints"] = GafferScene.Plane()
+			self["basePoints"]["transform"]["rotate"].setValue( imath.V3f( 90, 0, 0 ) )
+			self["basePoints"]["dimensions"].setValue( imath.V2f( 10.0 ) )
+			self["basePoints"]["divisions"].setValue( imath.V2i( 2 ) )
+
+			self["baseFilter"] = GafferScene.PathFilter()
+			self["baseFilter"]["paths"].setValue( IECore.StringVectorData( [ '/plane' ] ) )
+
+			self["baseFreezeTransform"] = GafferScene.FreezeTransform()
+			self["baseFreezeTransform"]["in"].setInput( self["basePoints"]["out"] )
+			self["baseFreezeTransform"]["filter"].setInput( self["baseFilter"]["out"] )
+
+			self["baseShuffle"] = GafferScene.ShufflePrimitiveVariables()
+			self["baseShuffle"]["in"].setInput( self["baseFreezeTransform"]["out"] )
+			self["baseShuffle"]["filter"].setInput( self["baseFilter"]["out"] )
+			self["baseShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "P", "testVarA" ) )
+			self["baseShuffle"]["shuffles"].addChild( Gaffer.ShufflePlug( "uv", "testVarB" ) )
+
+			self["baseResample"] = GafferScene.ResamplePrimitiveVariables()
+			self["baseResample"]["in"].setInput( self["baseShuffle"]["out"] )
+			self["baseResample"]["filter"].setInput( self["baseFilter"]["out"] )
+			self["baseResample"]["names"].setValue( 'testVarB' )
+
+			self["baseInstancer"] = GafferScene.PointInstancer()
+			self["baseInstancer"]["in"].setInput( self["baseResample"]["out"] )
+			self["baseInstancer"]["filter"].setInput( self["baseFilter"]["out"] )
+			self["baseInstancer"]["prototypes"].setInput( self["firstLevelGroup"]["out"] )
+			self["baseInstancer"]["out"].setInput( self["baseInstancer"]["BoxOut"]["__out"] )
+			self["baseInstancer"]["prototypeIndexMode"].setValue( 1 )
+			self["baseInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [ '/group' ] ) )
+
+			self["out"].setInput( self["baseInstancer"]["out"] )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenComplexNestedInstancer( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/plane" )
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				instancer["out"].object( "/plane" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				instancer["out"]
+			)
+
+		# check that everything is populated as expected
+		self.assertEqual( sum( [i.numPoints for i in flattened] ), 1125 )
+		# TODO - how many chunks this is split into and the primvars in each chunk has a weird influence
+		# from the bug with how facevarying vars on an unsubdivided plain are handled. Make this check
+		# a bit more thorough once that's fixed. ( There's also the question of whether we add a merging
+		# step at the end ). But for the meantime, make sure we're seeing the primvars we expect.
+		self.assertEqual( set( flattened[0].instanceAttributes().keys() ), set( [ "testVarA", "testVarB", "N" ] ) )
+
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testNestedWrongInterpolation( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		i = instancer["tripleNestedInnerInstancer"]["out"].object( "/sphere" )
+		self.assertEqual( set( i.instanceAttributes().keys() ), { 'N', 'testVarA', 'testVarB' })
+
+		instancer["tripleNestedInnerResample"]["enabled"].setValue( False )
+
+		# Facevarying primvars are simply ignored
+		i = instancer["tripleNestedInnerInstancer"]["out"].object( "/sphere" )
+		self.assertEqual( set( i.instanceAttributes().keys() ), { 'N', 'testVarA' })
+
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testNestedWrongType( self ) :
+
+		prototype = GafferScene.Cube()
+		prototype["dimensions"].setValue( imath.V3f( 0.5, 0.25, 0.25 ) )
+
+		points = GafferScene.Plane()
+
+		planeFilter = GafferScene.PathFilter()
+		planeFilter["paths"].setValue( IECore.StringVectorData( [ '/plane' ] ) )
+
+		shuffle1 = GafferScene.ShufflePrimitiveVariables()
+		shuffle1["shuffles"].addChild( Gaffer.ShufflePlug( "shuffle0", flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+		shuffle1["in"].setInput( points["out"] )
+		shuffle1["filter"].setInput( planeFilter["out"] )
+		shuffle1["shuffles"]["shuffle0"]["source"].setValue( 'P' )
+		shuffle1["shuffles"]["shuffle0"]["destination"].setValue( 'testVar' )
+
+		offsetPoints = GafferScene.Plane()
+		offsetPoints["transform"]["translate"].setValue( imath.V3f( 0, 0, 1 ) )
+
+		shuffle2 = GafferScene.ShufflePrimitiveVariables()
+		shuffle2["shuffles"].addChild( Gaffer.ShufflePlug( "shuffle0", flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+		shuffle2["in"].setInput( offsetPoints["out"] )
+		shuffle2["filter"].setInput( planeFilter["out"] )
+		shuffle2["shuffles"]["shuffle0"]["source"].setValue( 'uv' )
+		shuffle2["shuffles"]["shuffle0"]["destination"].setValue( 'testVar' )
+
+		resample = GafferScene.ResamplePrimitiveVariables()
+		resample["in"].setInput( shuffle2["out"] )
+		resample["filter"].setInput( planeFilter["out"] )
+		resample["names"].setValue( 'testVar' )
+
+		nestedInstancer1 = GafferScene.PointInstancer()
+		nestedInstancer1["in"].setInput( shuffle1["out"] )
+		nestedInstancer1["filter"].setInput( planeFilter["out"] )
+		nestedInstancer1["prototypes"].setInput( prototype["out"] )
+		nestedInstancer1["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+		nestedInstancer2 = GafferScene.PointInstancer()
+		nestedInstancer2["in"].setInput( resample["out"] )
+		nestedInstancer2["filter"].setInput( planeFilter["out"] )
+		nestedInstancer2["prototypes"].setInput( prototype["out"] )
+		nestedInstancer2["prototypesList"].setValue( IECore.StringVectorData( [ '/cube' ] ) )
+
+		group = GafferScene.Group()
+		group["in"][0].setInput( nestedInstancer1["out"] )
+		group["in"][1].setInput( nestedInstancer2["out"] )
+
+		pointInstancer = IECoreScene.PointInstancer( 1 )
+		pointInstancer.setPosition( IECore.V3fVectorData( [ imath.V3f( 1, 2, 3 ) ] ) )
+		pointInstancer.setPrototypes( IECore.StringVectorData( [ "group" ] ) )
+		pointInstancer.setPrototypeIndex( IECore.IntVectorData( [ 0 ] ) )
+
+		pointInstancerNode = GafferScene.ObjectToScene()
+		pointInstancerNode["object"].setValue( pointInstancer )
+		pointInstancerNode["name"].setValue( "instancer" )
+
+		parent = GafferScene.Parent()
+		parent["in"].setInput( pointInstancerNode["out"] )
+		parent["children"][0].setInput( group["out"] )
+		parent["parent"].setValue( "/instancer" )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+			with IECore.CapturingMessageHandler() as mh :
+				flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+					parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+					parent["out"]
+				)
+
+		self.assertEqual( len( mh.messages ), 1 )
+		self.assertEqual( mh.messages[0].level, IECore.Msg.Level.Warning )
+		self.assertEqual( mh.messages[0].message,
+			'While flattening to render, data type mismatch for "testVar" between "V3fVectorData" and "V2fVectorData"'
+		)
+
+		self.assertEqual( flattened[0]["testVar"].data, IECore.V3fVectorData(
+			[ imath.V3f( i[0], i[1], 0 ) for i in [
+				( -0.5, -0.5 ), ( 0.5, -0.5), ( -0.5, 0.5 ), ( 0.5, 0.5 ),
+				( 0, 0 ), ( 0, 0 ), ( 0, 0 ), ( 0, 0 )
+			] ], IECore.GeometricData.Interpretation.Point
+		) )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenComplexTransforms( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		nodesWithTransforms = [
+			"tripleNestedInnerPoints", "tripleNestedInnerPrototype", "tripleNestedMiddlePoints",
+			"tripleNestedMiddlePrototype", "doubleNestedPoints", "doubleNestedInnerPrototype",
+			"firstLevelPrototype", "firstLevelGroup", "basePoints"
+		]
+
+		random.seed( 42 )
+		for node in nodesWithTransforms:
+			instancer[node]["transform"]["translate"].setValue( 4 * imath.V3f( random.random(), random.random(), random.random() ) - 2 )
+			instancer[node]["transform"]["rotate"].setValue( 360 * imath.V3f( random.random(), random.random(), random.random() ) )
+			instancer[node]["transform"]["scale"].setValue( imath.V3f( 0.75 + 0.5 * random.random() ) )
+			self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenComplexPrimitiveVariables( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		for i in range( 64 ):
+			# Brute force test all the places we could have one primvar set or not set
+			instancer["tripleNestedInnerShuffle"]["shuffles"][0]["enabled"].setValue( i & 1 )
+			instancer["tripleNestedMiddleShuffle"]["shuffles"][0]["enabled"].setValue( i & 2 )
+			instancer["doubleNestedShuffle"]["shuffles"][0]["enabled"].setValue( i & 4 )
+			instancer["baseShuffle"]["shuffles"][0]["enabled"].setValue( i & 8 )
+
+			# Toggle off on/off the other primvar
+			instancer["tripleNestedInnerShuffle"]["shuffles"][1]["enabled"].setValue( i & 16 )
+			instancer["tripleNestedMiddleShuffle"]["shuffles"][1]["enabled"].setValue( i & 16 )
+			instancer["doubleNestedShuffle"]["shuffles"][1]["enabled"].setValue( i & 16 )
+			instancer["baseShuffle"]["shuffles"][1]["enabled"].setValue( i & 16 )
+
+			# Also play with whether each prototype includes several things combined, or alternates
+			# between them
+			if i & 32:
+				instancer["baseInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [
+					'/group/cube',
+					'/group/sphere',
+					'/group/plane'
+				] ) )
+			else:
+				instancer["baseInstancer"]["prototypesList"].setValue( IECore.StringVectorData( [ '/group' ] ) )
+
+			with self.subTest( i = i ):
+				self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenHierarchicalWithVisibility( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		# Insert attributes nodes to toggle visibility throughout the hierarchy
+		instancer["doubleNestedInnerPrototypeAttributes"] = GafferScene.StandardAttributes()
+		instancer["doubleNestedInnerPrototypeAttributes"]["in"].setInput( instancer["doubleNestedInnerPrototype"]["out"] )
+		instancer["doubleNestedInstancer"]["prototypes"].setInput( instancer["doubleNestedInnerPrototypeAttributes"]["out"] )
+
+		instancer["tripleNestedMiddlePointsAttributes"] = GafferScene.StandardAttributes()
+		instancer["tripleNestedMiddlePointsAttributes"]["in"].setInput( instancer["tripleNestedMiddlePoints"]["out"] )
+		instancer["tripleNestedMiddleShuffle"]["in"].setInput( instancer["tripleNestedMiddlePointsAttributes"]["out"] )
+
+		instancer["tripleNestedMiddlePrototypeAttributes"] = GafferScene.StandardAttributes()
+		instancer["tripleNestedMiddlePrototypeAttributes"]["in"].setInput( instancer["tripleNestedMiddlePrototype"]["out"] )
+		instancer["tripleNestedMiddlePrototypeParent"]["in"].setInput( instancer["tripleNestedMiddlePrototypeAttributes"]["out"] )
+
+		instancer["tripleNestedInnerPrototypeAttributes"] = GafferScene.StandardAttributes()
+		instancer["tripleNestedInnerPrototypeAttributes"]["in"].setInput( instancer["tripleNestedInnerPrototype"]["out"] )
+		instancer["tripleNestedInnerInstancer"]["prototypes"].setInput( instancer["tripleNestedInnerPrototypeAttributes"]["out"] )
+
+		instancer["tripleNestedMiddlePointsAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( True )
+		instancer["tripleNestedMiddlePrototypeAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( True )
+		instancer["doubleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( True )
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( True )
+
+		def flattenedPointCount():
+			with Gaffer.Context() as context :
+
+				context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/plane" )
+				flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+					instancer["out"].object( "/plane" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+					instancer["out"]
+				)
+				return sum( [i.numPoints for i in flattened] )
+
+		self.assertEqual( flattenedPointCount(), 1125 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( False )
+
+		self.assertEqual( flattenedPointCount(), 117 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["doubleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( False )
+
+		self.assertEqual( flattenedPointCount(), 81 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedMiddlePrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( False )
+
+		self.assertEqual( flattenedPointCount(), 9 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedMiddlePointsAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( False )
+
+		self.assertEqual( flattenedPointCount(), 9 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["doubleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( True )
+
+		self.assertEqual( flattenedPointCount(), 45 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( True )
+		self.assertEqual( flattenedPointCount(), 45 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"]["scene:visible"]["value"].setValue( True )
+
+		self.assertEqual( flattenedPointCount(), 45 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		instancer["tripleNestedMiddlePointsAttributes"]["attributes"]["scene:visible"]["enabled"].setValue( True )
+
+		self.assertEqual( flattenedPointCount(), 45 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testFlattenHierarchicalWithPurpose( self ) :
+
+		instancer = self.ComplexNestedInstancer()
+
+		# Insert attributes nodes to toggle visibility throughout the hierarchy
+		instancer["doubleNestedInnerPrototypeAttributes"] = GafferScene.CustomAttributes()
+		instancer["doubleNestedInnerPrototypeAttributes"]["attributes"].addChild( Gaffer.NameValuePlug( "usd:purpose", "default", defaultEnabled = True ) )
+		instancer["doubleNestedInnerPrototypeAttributes"]["in"].setInput( instancer["doubleNestedInnerPrototype"]["out"] )
+		instancer["doubleNestedInstancer"]["prototypes"].setInput( instancer["doubleNestedInnerPrototypeAttributes"]["out"] )
+
+		instancer["tripleNestedMiddlePointsAttributes"] = GafferScene.CustomAttributes()
+		instancer["tripleNestedMiddlePointsAttributes"]["attributes"].addChild( Gaffer.NameValuePlug( "usd:purpose", "default", defaultEnabled = True ) )
+		instancer["tripleNestedMiddlePointsAttributes"]["in"].setInput( instancer["tripleNestedMiddlePoints"]["out"] )
+		instancer["tripleNestedMiddleShuffle"]["in"].setInput( instancer["tripleNestedMiddlePointsAttributes"]["out"] )
+
+		instancer["tripleNestedMiddlePrototypeAttributes"] = GafferScene.CustomAttributes()
+		instancer["tripleNestedMiddlePrototypeAttributes"]["attributes"].addChild( Gaffer.NameValuePlug( "usd:purpose", "default", defaultEnabled = True ) )
+		instancer["tripleNestedMiddlePrototypeAttributes"]["in"].setInput( instancer["tripleNestedMiddlePrototype"]["out"] )
+		instancer["tripleNestedMiddlePrototypeParent"]["in"].setInput( instancer["tripleNestedMiddlePrototypeAttributes"]["out"] )
+
+		instancer["tripleNestedInnerPrototypeAttributes"] = GafferScene.CustomAttributes()
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"].addChild( Gaffer.NameValuePlug( "usd:purpose", "default", defaultEnabled = True ) )
+		instancer["tripleNestedInnerPrototypeAttributes"]["in"].setInput( instancer["tripleNestedInnerPrototype"]["out"] )
+		instancer["tripleNestedInnerInstancer"]["prototypes"].setInput( instancer["tripleNestedInnerPrototypeAttributes"]["out"] )
+
+		options = GafferScene.Private.RendererAlgo.RenderOptions()
+		options.includedPurposes = IECore.StringVectorData( [ "default" ] )
+
+		def flattenedPointCount():
+			with Gaffer.Context() as context :
+
+				context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/plane" )
+				flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+					instancer["out"].object( "/plane" ), options,
+					instancer["out"]
+				)
+				return sum( [i.numPoints for i in flattened] )
+
+		self.assertEqual( flattenedPointCount(), 1125 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
+
+		instancer["tripleNestedInnerPrototypeAttributes"]["attributes"][0]["value"].setValue( "render" )
+
+		self.assertEqual( flattenedPointCount(), 117 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
+
+		instancer["doubleNestedInnerPrototypeAttributes"]["attributes"][0]["value"].setValue( "render" )
+
+		self.assertEqual( flattenedPointCount(), 81 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
+
+		instancer["tripleNestedMiddlePrototypeAttributes"]["attributes"][0]["value"].setValue( "render" )
+
+		self.assertEqual( flattenedPointCount(), 9 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
+
+		instancer["tripleNestedMiddlePointsAttributes"]["attributes"][0]["value"].setValue( "render" )
+
+		self.assertEqual( flattenedPointCount(), 9 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
+
+		instancer["tripleNestedMiddlePrototypeAttributes"]["attributes"][0]["value"].setValue( "default" )
+		self.assertEqual( flattenedPointCount(), 9 )
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )
