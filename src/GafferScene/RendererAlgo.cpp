@@ -87,6 +87,70 @@ using namespace GafferScene;
 namespace
 {
 
+struct CompoundObjectInterface : public IECoreScenePreview::Renderer::ObjectInterface
+{
+	void transform( const IECoreScenePreview::Renderer::TransformSamples &samples, const IECoreScenePreview::Renderer::SampleTimes &times ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->transform( samples, times );
+			}
+		}
+	}
+
+	bool attributes( const IECoreScenePreview::Renderer::AttributesInterface *attributes ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o && !o->attributes( attributes ) )
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void link( const IECore::InternedString &type, const IECoreScenePreview::Renderer::ConstObjectSetPtr &objectSet ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->link( type, objectSet );
+			}
+		}
+	}
+
+	void assignID( uint32_t id ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->assignID( id );
+			}
+		}
+	}
+
+	void assignInstanceID( uint32_t instanceID ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->assignInstanceID( instanceID );
+			}
+		}
+	}
+
+	std::vector<IECoreScenePreview::Renderer::ObjectInterfacePtr> objects;
+
+};
+
+IE_CORE_DECLAREPTR( CompoundObjectInterface )
+
 const InternedString g_transformBlurOptionName( "option:render:transformBlur" );
 const InternedString g_deformationBlurOptionName( "option:render:deformationBlur" );
 const InternedString g_shutterOptionName( "option:render:shutter" );
@@ -737,6 +801,11 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 	if( runTimeCast<const IECoreScene::PointInstancer>( sampledObject.samples[0].get() ) )
 	{
 		IECoreScenePreview::Renderer::PointInstancerSamples samples = IECoreScenePreview::Renderer::staticSamplesCast<IECoreScene::ConstPointInstancerPtr>( sampledObject.samples );
+		if( samples.size() != 1 )
+		{
+			throw IECore::Exception( "TODO support motion blur for pointinstancers" );
+		}
+
 		for( auto &sample : samples )
 		{
 			// We flatten PointInstancers for several reasons :
@@ -751,16 +820,26 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 			//   a single renderable object - for example by having an intermediate transform
 			//   or separate `proxy` and `render` geometry. Flattening this reduces to simple
 			//   single-primitive instancing without the overhead of additional hierarchy.
-			sample = PointInstancerAlgo::flatten( sample.get(), renderOptions, scene );
+
+			auto chunks = PointInstancerAlgo::flatten( sample.get(), renderOptions, scene );
+
+			CompoundObjectInterfacePtr result = new CompoundObjectInterface;
+			for( auto &c : chunks )
+			{
+				auto prototypes = PointInstancerAlgo::prototypes( c.get(), renderOptions, scene, renderer );
+				if( prototypes.empty() )
+				{
+					// Warning already emitted by `pointInstancerPrototypes()`.
+					return nullptr;
+				}
+				IECoreScenePreview::Renderer::PointInstancerSamples todo( 1, c );
+				result->objects.push_back( renderer->pointInstancer( name, todo, sampledObject.sampleTimes, prototypes, attributes ) );
+
+			}
+			return result;
 		}
 
-		auto prototypes = PointInstancerAlgo::prototypes( samples[0].get(), renderOptions, scene, renderer );
-		if( prototypes.empty() )
-		{
-			// Warning already emitted by `pointInstancerPrototypes()`.
-			return nullptr;
-		}
-		return renderer->pointInstancer( name, samples, sampledObject.sampleTimes, prototypes, attributes );
+		//return renderer->pointInstancer( name, samples, sampledObject.sampleTimes, prototypes, attributes );
 	}
 
 	return renderer->object( name, sampledObject.samples, sampledObject.sampleTimes, attributes );
