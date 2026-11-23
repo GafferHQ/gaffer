@@ -58,6 +58,7 @@
 #include "IECoreGL/Selector.h"
 #include "IECoreGL/ShaderStateComponent.h"
 #include "IECoreGL/State.h"
+#include "IECoreGL/ToGLConverter.h"
 #include "IECoreGL/ToGLCameraConverter.h"
 #include "IECoreGL/IECoreGL.h"
 
@@ -518,9 +519,15 @@ class OpenGLObject : public IECoreScenePreview::Renderer::ObjectInterface
 						IECore::ConstRunTimeTypedPtr glObject = IECoreGL::CachedConverter::defaultCachedConverter()->convert( object );
 						m_renderable = IECore::runTimeCast<const IECoreGL::Renderable>( glObject.get() );
 					}
-					catch( ... )
+					catch( const std::exception &e )
 					{
-						// Leave m_renderable as null
+						// Leave m_renderable as null.
+                        // Many object types have no converter and are simply not drawn,
+                        // so we only warn if the converter itself failed.
+						if( IECoreGL::ToGLConverter::create( object ) )
+						{
+							IECore::msg( IECore::Msg::Warning, "IECoreGL::Renderer", fmt::format( "Failed to convert object \"{}\" : {}", name, e.what() ) );
+						}
 					}
 				}
 			}
