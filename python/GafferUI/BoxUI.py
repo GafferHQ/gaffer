@@ -259,7 +259,10 @@ def __exportForReferencing( menu, node ) :
 	if not path :
 		return
 
-	node.exportForReference( path.with_suffix( ".grf" ) )
+	if path.suffix != ".grf" :
+		path = path.with_name( f"{path.name}.grf" )
+
+	node.exportForReference( path )
 
 def __importReference( menu, node ) :
 
