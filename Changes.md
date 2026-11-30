@@ -32,6 +32,7 @@ Improvements
   - Points are now stored in a child `points` container, instead of being alongside the `interpolation` plug.
   - Serialisations use the `addPoint()` API, and reference points by index rather than name.
 - Node, Box, ShaderTweaks, AttributeTweaks, OptionTweaks : Added ramp items to plug creation menus.
+- SceneAlgo : Improved `history()` performance and reduced memory usage by sharing identical contexts between `History` objects.
 
 Fixes
 -----
@@ -87,6 +88,7 @@ Breaking Changes
 - MeshSegments : Changed behaviour when setting `connectivity` to "". Previously, this used vertex topology, now it passes through the input unchanged. This aligns better with other geometry processing nodes.
 - EditScopeAlgo : Removed `acquireSetEdits()` function.
 - RampPlug : Moved point plugs to a `points` child container. Old `.gfr` files are converted automatically on load.
+- SceneAlgo : Made `context` member of `History` objects const. The Python binding of the `context` property now returns a copy. Use `getContext( _copy = False )` if you need access to the stored context and are confident you're not modifying anything.
 
 Build
 -----
