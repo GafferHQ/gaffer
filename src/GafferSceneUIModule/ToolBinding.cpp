@@ -134,6 +134,12 @@ bool selectionEditable( const TransformTool &tool )
 	return tool.selectionEditable();
 }
 
+std::string statusWrapper( const ImageSelectionTool &tool )
+{
+	IECorePython::ScopedGILRelease gilRelease;
+	return tool.status();
+}
+
 boost::python::object paintEditTargetPerPath( PaintTool &tool )
 {
 	std::optional<IECorePython::ScopedGILRelease> gilRelease( std::in_place );
@@ -168,6 +174,12 @@ bool paintSelectionEditable( PaintTool &tool )
 {
 	IECorePython::ScopedGILRelease gilRelease;
 	return tool.selectionEditable();
+}
+
+IECore::CompoundDataPtr targetVariableTypesWrapper( PaintTool &tool )
+{
+	IECorePython::ScopedGILRelease gilRelease;
+	return tool.targetVariableTypes();
 }
 
 template<typename T>
@@ -427,7 +439,7 @@ void GafferSceneUIModule::bindTools()
 	{
 		GafferBindings::NodeClass<ImageSelectionTool>( nullptr, no_init )
 			.def( init<GafferUI::View *>() )
-			.def( "status", &ImageSelectionTool::status )
+			.def( "status", &statusWrapper )
 			.def( "statusChangedSignal", &ImageSelectionTool::statusChangedSignal, return_internal_reference<1>() )
 		;
 
@@ -441,7 +453,7 @@ void GafferSceneUIModule::bindTools()
 			.def( "editTargetPerPath", &paintEditTargetPerPath )
 			.def( "selectionEditable", &paintSelectionEditable )
 			.def( "statusChangedSignal", &PaintTool::statusChangedSignal, return_internal_reference<1>() )
-			.def( "targetVariableTypes", &PaintTool::targetVariableTypes )
+			.def( "targetVariableTypes", &targetVariableTypesWrapper )
 			.def( "registerColorChooserFunction", &registerColorChooserFunctionWrapper )
 		;
 

@@ -24,6 +24,7 @@ Fixes
 - Plug : Fixed potential hang calling `removeOutputs()` from Python.
 - Display : Fixed potential hang calling `setDriver()` from Python.
 - Viewer, InteractiveRender : Fixed bug preventing updates to PointInstancers when the `render:includedPurposes` or `render:deformationBlur` options were changed.
+- ImageSelectionTool, PaintTool : Fixed potential hangs.
 
 API
 ---
