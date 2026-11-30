@@ -128,8 +128,15 @@ Build
 - ZLib : Updated to version 1.3.1.
 - Windows : Updated Windows SDK to version 10.0.22621.0.
 
-1.7.x.x (relative to 1.7.7.0)
+1.7.x.x (relative to 1.7.8.0)
 =======
+
+
+
+1.7.8.0 (relative to 1.7.7.0)
+=======
+
+> Note : GafferML is not included in this release due to the unexpected removal of the [ONNX Runtime repository](https://github.com/microsoft/onnxruntime).
 
 Improvements
 ------------
