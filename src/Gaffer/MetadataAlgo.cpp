@@ -160,6 +160,32 @@ bool ancestorChildNodesAreReadOnly( const Gaffer::GraphComponent *graphComponent
 	return false;
 }
 
+bool isReferenced( const Gaffer::Node *node )
+{
+	if( !node )
+	{
+		return false;
+	}
+
+	// This caters to a proprietary node at Image Engine, which uses
+	// `childNodesAreReadOnly` not merely as UI metadata, but also as the
+	// signifier that the node is referencing.
+	/// \todo Remove once the Image Engine node is using vanilla
+	/// referencing facilities.
+	if( ancestorChildNodesAreReadOnly( node ) )
+	{
+		return true;
+	}
+
+	// This is the true test of referencing.
+	if( node->ancestor<Gaffer::Reference>() )
+	{
+		return true;
+	}
+
+	return false;
+}
+
 constexpr std::string_view g_incorrectMetadataWarning( "Ignoring \"{}\" metadata for target \"{}\" as it has incorrect type \"{}\" (expected {})" );
 
 template<typename T>
@@ -432,7 +458,7 @@ void bookmarks( const Node *node, std::vector<NodePtr> &bookmarks )
 
 void setNumericBookmark( ScriptNode *scriptNode, int bookmark, Node *node )
 {
-	if( scriptNode->isExecuting() && node && ancestorChildNodesAreReadOnly( node ) )
+	if( scriptNode->isExecuting() && isReferenced( node ) )
 	{
 		return;
 	}
