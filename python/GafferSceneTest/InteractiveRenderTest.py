@@ -2424,9 +2424,14 @@ class InteractiveRenderTest( GafferSceneTest.SceneTestCase ) :
 
 		script["render"]["state"].setValue( script["render"].State.Running )
 
-		self.assertEventually(
-			lambda : self.assertGreater( self._color4fAtUV( script["catalogue"], imath.V2f( 0.5 ) ).r, 0.12 )
-		)
+		def assertConvergedEnough() :
+
+			c = self._color4fAtUV( script["catalogue"], imath.V2f( 0.5 ) )
+			self.assertGreater( c.r, 0.12 )
+			self.assertEqualWithAbsError( c.r, c.g, error = 0.01 )
+			self.assertEqualWithAbsError( c.r, c.b, error = 0.01 )
+
+		self.assertEventually( lambda : assertConvergedEnough() )
 
 		unfilteredColor = self._color4fAtUV( script["catalogue"], imath.V2f( 0.5 ) )
 
