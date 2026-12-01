@@ -48,31 +48,45 @@ import GafferTest
 
 class SubGraphTest( GafferTest.TestCase ) :
 
+	class MySubGraph( Gaffer.SubGraph ) :
+
+		def __init__( self, name = "MySubGraph" ) :
+
+			Gaffer.SubGraph.__init__( self, name )
+
+	IECore.registerRunTimeTyped( MySubGraph )
+
+	Gaffer.Metadata.registerNode(
+
+		MySubGraph,
+
+		"description",
+		"""
+		If you're retrieving this, the subclassing has worked.
+		""",
+
+	)
+
 	def testDerivingInPython( self ) :
 
-		class MySubGraph( Gaffer.SubGraph ) :
-
-			def __init__( self, name = "MySubGraph" ) :
-
-				Gaffer.SubGraph.__init__( self, name )
-
-		IECore.registerRunTimeTyped( MySubGraph )
-
-		Gaffer.Metadata.registerNode(
-
-			MySubGraph,
-
-			"description",
-			"""
-			If you're retrieving this, the subclassing has worked.
-			""",
-
-		)
-
-		n = MySubGraph()
+		n = self.MySubGraph()
 		self.assertEqual(
 			Gaffer.Metadata.value( n, "description" ),
 			"If you're retrieving this, the subclassing has worked."
+		)
+
+	def testInstanceCreatedSignal( self ) :
+
+		cs = GafferTest.CapturingSlot( Gaffer.SubGraph.instanceCreatedSignal() )
+
+		box = Gaffer.Box()
+		subGraph = Gaffer.SubGraph()
+		reference = Gaffer.Reference()
+		subClass = self.MySubGraph()
+
+		self.assertEqual(
+			[ x[0] for x in cs ],
+			[ box, subGraph, reference, subClass ]
 		)
 
 	def testCorrespondingInputWithBoxIO( self ) :

@@ -56,6 +56,21 @@ using namespace GafferBindings;
 // SubGraph
 // ========
 
+namespace GafferBindings
+{
+
+// Overrides to prevent the default implementation emitting
+// `instanceCreatedSignal()` for wrapped instances. This allows
+// us to emit the signal ourselves from our custom metaclass, only
+// after the Python subclass is fully constructed.
+template<typename T>
+inline std::enable_if_t<std::is_base_of_v<SubGraph, T>, void> intrusive_ptr_add_ref( DependencyNodeWrapper<T> *subGraph )
+{
+	subGraph->addRef();
+}
+
+} // namespace GafferBindings
+
 namespace
 {
 
@@ -126,7 +141,7 @@ void loadReferenceWrapper( SubGraph &subGraph, const std::filesystem::path &file
 	subGraph.loadReference( fileName );
 }
 
-struct ReferenceChangedSlotCaller
+struct SubGraphSlotCaller
 {
 	void operator()( boost::python::object slot, SubGraphPtr subGraph )
 	{
@@ -145,6 +160,46 @@ BoxPtr createWrapper( Node *parent, const Set *childNodes )
 {
 	IECorePython::ScopedGILRelease gilRelease;
 	return Box::create( parent, childNodes );
+}
+
+/// \todo This is copied from NodeGadgetBinding. Consider consolidating everything
+/// into the binding for RefCounted, perhaps by calling a new `RefCounted::postConstructor()`
+/// virtual method.
+PyObject *subGraphMetaclassCall( PyObject *self, PyObject *args, PyObject *kw )
+{
+	// Delegate the actual work to the default `type.__call__` method.
+	// This will call `__new__` and `__init__` and return a new SubGraph
+	// instance.
+	PyObject *result = PyType_Type.tp_call( self, args, kw );
+	if( result )
+	{
+		// Emit the `instanceCreatedSignal()`, now that the Python instance
+		// has fully constructed.
+		auto n = boost::python::extract<SubGraph *>( result )();
+		SubGraph::instanceCreatedSignal()( n );
+	}
+	return result;
+}
+
+PyTypeObject *subGraphMetaclass()
+{
+	static PyTypeObject g_subGraphMetaclass;
+	if( !g_subGraphMetaclass.tp_name )
+	{
+		// Initialise. We derive from the standard Boost Python metaclass
+		// because it has functionality critical to making the Boost bindings
+		// work. The only thing we're doing is adding `subGraphMetaclassCall`
+		// as the implementation of the `__call__` method.
+		Py_SET_TYPE( &g_subGraphMetaclass, &PyType_Type );
+		g_subGraphMetaclass.tp_name = "Gaffer.SubGraphMetaclass";
+		g_subGraphMetaclass.tp_basicsize = PyType_Type.tp_basicsize,
+		g_subGraphMetaclass.tp_base = boost::python::objects::class_metatype().get();
+		g_subGraphMetaclass.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+		g_subGraphMetaclass.tp_call = subGraphMetaclassCall;
+		PyType_Ready( &g_subGraphMetaclass );
+	}
+
+	return &g_subGraphMetaclass;
 }
 
 } // namespace
@@ -350,7 +405,10 @@ void load( Reference &r, const std::filesystem::path &f )
 void GafferModule::bindSubGraph()
 {
 	using SubGraphWrapper = DependencyNodeWrapper<SubGraph>;
-	DependencyNodeClass<SubGraph, SubGraphWrapper>()
+	DependencyNodeClass<SubGraph, SubGraphWrapper> subGraphClass;
+	subGraphClass
+		.def( "instanceCreatedSignal", &SubGraph::instanceCreatedSignal, return_value_policy<reference_existing_object>() )
+		.staticmethod( "instanceCreatedSignal" )
 		.def( "exportReference", &SubGraph::exportReference )
 		.def( "loadReference", &loadReferenceWrapper )
 		.def( "isReference", &SubGraph::isReference )
@@ -360,17 +418,24 @@ void GafferModule::bindSubGraph()
 		.def( "isChildEdit", &SubGraph::isChildEdit )
 	;
 
-	SignalClass<SubGraph::ReferenceChangedSignal, DefaultSignalCaller<SubGraph::ReferenceChangedSignal>, ReferenceChangedSlotCaller >( "ReferenceChangedSignal" );
+	// Install our custom metaclass.
+	Py_SET_TYPE( subGraphClass.ptr(), subGraphMetaclass() );
+
+	SignalClass<SubGraph::SubGraphSignal, DefaultSignalCaller<SubGraph::SubGraphSignal>, SubGraphSlotCaller >( "SubGraphSignal" );
 
 	Serialisation::registerSerialiser( SubGraph::staticTypeId(), new SubGraphSerialiser );
 
 	using BoxWrapper = DependencyNodeWrapper<Box>;
 
-	DependencyNodeClass<Box, BoxWrapper>()
+	DependencyNodeClass<Box, BoxWrapper> boxClass;
+	boxClass
 		.def( "exportForReference", &Box::exportForReference )
 		.def( "create", &createWrapper )
 		.staticmethod( "create" )
 	;
+
+	// Install our custom metaclass.
+	Py_SET_TYPE( boxClass.ptr(), subGraphMetaclass() );
 
 	NodeClass<BoxIO>( nullptr, no_init )
 		.def( "setup", &setup<BoxIO>, ( arg( "plug" ) = object() ) )
@@ -390,11 +455,15 @@ void GafferModule::bindSubGraph()
 	NodeClass<BoxIn>();
 	NodeClass<BoxOut>();
 
-	NodeClass<Reference>()
+	NodeClass<Reference> referenceClass;
+	referenceClass
 		.def( "load", &load )
 		.def( "fileName", &Reference::fileName, return_value_policy<copy_const_reference>() )
 		.def( "referenceLoadedSignal", &Reference::referenceLoadedSignal, return_internal_reference<1>() )
 	;
+
+	// Install the default metaclass. Reference isn't wrapped, so doesn't need the custom one.
+	Py_SET_TYPE( referenceClass.ptr(), boost::python::objects::class_metatype().get() );
 
 	SignalClass<Reference::ReferenceLoadedSignal, DefaultSignalCaller<Reference::ReferenceLoadedSignal>, ReferenceLoadedSlotCaller >( "ReferenceLoadedSignal" );
 

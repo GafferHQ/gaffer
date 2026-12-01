@@ -519,6 +519,12 @@ SubGraph::~SubGraph()
 {
 }
 
+SubGraph::SubGraphSignal &SubGraph::instanceCreatedSignal()
+{
+	static SubGraphSignal g_signal;
+	return g_signal;
+}
+
 void SubGraph::exportReference( const std::filesystem::path &fileName ) const
 {
 	const ScriptNode *script = scriptNode();
@@ -598,7 +604,7 @@ const std::filesystem::path &SubGraph::referenceFileName() const
 	return m_referenceState ? m_referenceState->fileName : g_emptyPath;
 }
 
-SubGraph::ReferenceChangedSignal &SubGraph::referenceChangedSignal()
+SubGraph::SubGraphSignal &SubGraph::referenceChangedSignal()
 {
 	return m_referenceChangedSignal;
 }
