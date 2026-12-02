@@ -33,6 +33,7 @@ Improvements
   - Serialisations use the `addPoint()` API, and reference points by index rather than name.
 - Node, Box, ShaderTweaks, AttributeTweaks, OptionTweaks : Added ramp items to plug creation menus.
 - SceneAlgo : Improved `history()` performance and reduced memory usage by sharing identical contexts between `History` objects.
+- MetadataWidget : Prevented creation of redundant metadata with the same value as a previously registered fallback.
 
 Fixes
 -----
