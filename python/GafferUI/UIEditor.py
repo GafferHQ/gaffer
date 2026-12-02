@@ -301,6 +301,7 @@ class UIEditor( GafferUI.NodeSetEditor ) :
 		self.__nodeNameWidget.setGraphComponent( self.__node )
 		self.__nodeTab.setEnabled( self.__node is not None )
 		self.__plugAddButtons.setVisible( False )
+		self.__referenceChangedConnection = None
 
 		if self.__node is None :
 			self.__plugListing.setPlugParent( None )
@@ -308,13 +309,13 @@ class UIEditor( GafferUI.NodeSetEditor ) :
 		else :
 			plugParent = self.__node["user"]
 			if isinstance( self.__node, Gaffer.Box ) :
-				# For Boxes we want the user to edit the plugs directly
-				# parented to the Box, because that is where promoted plugs go,
-				# and because we want to leave the "user" plug empty so that it
-				# is available for use by the user on Reference nodes once a Box has
-				# been exported and referenced.
-				plugParent = self.__node
-				self.__plugAddButtons.setVisible( True )
+				if not self.__node.isReference() :
+					# Let the user define the main node interface.
+					plugParent = self.__node
+					self.__plugAddButtons.setVisible( True )
+				self.__referenceChangedConnection = self.__node.referenceChangedSignal().connect(
+					Gaffer.WeakMethod( self.__referenceChanged ), scoped = True
+				)
 			self.__plugListing.setPlugParent( plugParent )
 			self.__sectionEditor.setPlugParent( plugParent )
 
@@ -339,6 +340,10 @@ class UIEditor( GafferUI.NodeSetEditor ) :
 		# When the name changed, our plug listing will have lost its
 		# selection. So give it a helping hand.
 		self.__plugListing.setSelection( newName )
+
+	def __referenceChanged( self, subGraph ) :
+
+		self.__updateFromSetInternal( lazy = False )
 
 	def __repr__( self ) :
 
