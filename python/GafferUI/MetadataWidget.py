@@ -114,6 +114,15 @@ class MetadataWidget( GafferUI.Widget ) :
 		if self.__target is None :
 			return
 
+		fallbackValue = Gaffer.Metadata.value(
+			self.__target, self.__key,
+			Gaffer.Metadata.RegistrationTypes.All & ~Gaffer.Metadata.RegistrationTypes.Instance
+		)
+
+		if value == fallbackValue :
+			self._deregisterValue()
+			return
+
 		with Gaffer.UndoScope( self.__target.ancestor( Gaffer.ScriptNode ), mergeGroup = mergeGroup ) :
 			Gaffer.Metadata.registerValue( self.__target, self.__key, value )
 
