@@ -47,34 +47,6 @@ from GafferCycles import IECoreCyclesPreview as IECoreCycles
 
 class ShaderNetworkAlgoTest( unittest.TestCase ) :
 
-	def setUp( self ) :
-
-		self.addTypeEqualityFunc( IECoreScene.ShaderNetwork, self.__assertShaderNetworkAlmostEqual )
-
-	def __assertShaderNetworkAlmostEqual( self, networkA, networkB, msg = None ) :
-
-		self.assertEqual( networkA.blindData(), networkB.blindData() )
-
-		self.assertEqual( networkA.shaders().keys(), networkB.shaders().keys() )
-		for handle in networkA.shaders().keys() :
-
-			shaderA = networkA.getShader( handle )
-			shaderB = networkB.getShader( handle )
-
-			self.assertEqual( shaderA.name, shaderB.name, handle )
-			self.assertEqual( shaderA.type, shaderB.type, handle )
-
-			self.assertEqual( shaderA.blindData(), shaderB.blindData(), handle )
-
-			self.assertEqual( shaderA.parameters.keys(), shaderB.parameters.keys(), handle )
-			for parameter in shaderA.parameters.keys() :
-				self.assertEqual( shaderA.parameters[parameter], shaderB.parameters[parameter], f"{handle}.{parameter}" )
-
-			self.assertEqual( networkA.inputConnections( handle ), networkB.inputConnections( handle ), handle )
-			self.assertEqual( networkA.outputConnections( handle ), networkB.outputConnections( handle ), handle )
-
-		self.assertEqual( networkA.getOutput(), networkB.getOutput() )
-
 	def testConvertUSDLights( self ) :
 
 		def expectedLightParameters( parameters ) :
@@ -1116,7 +1088,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 						"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 						"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5, 0.625, 0.75 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
+						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 1.0 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
 					},
 					output = ( "mixShader", "closure" ),
 					connections = [
@@ -1149,8 +1121,8 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 						"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 						"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125 * 0.5, 0.25 * 0.625, 0.375 * 0.75 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
-						"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ), "math_type" : "multiply" } ),
+						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125, 0.25, 0.375 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
+						"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ), "math_type" : "multiply" } ),
 					},
 					output = ( "mixShader", "closure" ),
 					connections = [
@@ -1240,7 +1212,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 						"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 						"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125, 0.25, 0.375 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
+						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 1.0 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
 					},
 					output = ( "mixShader", "closure" ),
 					connections = [
@@ -1261,7 +1233,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 
 				# Surface with colored emission, light with color input
 
-				modifiedAttributes = IECoreCycles.ShaderNetworkAlgo.convertUSDMeshLightAttributes( lightWithTexture( imath.Color3f( 0.5, 0.625, 0.75) ) )
+				modifiedAttributes = IECoreCycles.ShaderNetworkAlgo.convertUSDMeshLightAttributes( lightWithTexture( imath.Color3f( 0.5, 0.625, 0.75 ) ) )
 				meshLightSurface = IECoreScene.ShaderNetwork(
 					shaders = {
 						"mixClosure" : IECoreScene.Shader( "mix_closure", "cycles:surface", { "fac" : 0.5 } ),
@@ -1272,13 +1244,13 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 						"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 						"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125 * 0.5, 0.25 * 0.625, 0.375 * 0.75 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
-						"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ), "math_type" : "multiply" } ),
+						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5, 0.625, 0.75 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
+						"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : imath.Color3f( 0.5, 0.625, 0.75 ), "math_type" : "multiply" } ),
 					},
 					output = ( "mixShader", "closure" ),
 					connections = [
 						( ( "texture", "color" ), ( "hsv", "color" ) ),
-						( ( "hsv", "color" ), ( "tint", "vector2" ) ),
+						( ( "hsv", "color" ), ( "tint", "vector1" ) ),
 						( ( "tint", "vector" ), ( "emission", "color" ) ),
 						( ( "surface", "BSDF" ), ( "mixClosure", "closure1" ) ),
 						( ( "mixClosure", "closure" ), ( "mixShader", "closure2" ) ),
@@ -1333,9 +1305,9 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 						"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 						"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5 * .125, 0.625 * 0.25, 0.75 * 0.375 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
+						"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 1.0 ) ), "strength" : IECore.FloatData( 1.0 ) } ),
 						"lightTexture" : IECoreScene.Shader( "image_texture", "shader", { "filename" : "lightTest.tx" } ),
-						"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ), "math_type" : "multiply" } ),
+						"tint" : IECoreScene.Shader( "vector_math", "shader", { "math_type" : "multiply" } ),
 					},
 					output = ( "mixShader", "closure" ),
 					connections = [
@@ -1520,8 +1492,8 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 				"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 				"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB ) } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 1.0 ) * tempRGB, "math_type" : "multiply" } ),
+				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( tempRGB ) } | standardLightParams ),
+				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : imath.Color3f( 1.0 ) * tempRGB, "math_type" : "multiply" } ),
 			},
 			output = ( "mixShader", "closure" ),
 			connections = [
@@ -1551,8 +1523,8 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 				"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 				"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125 * 0.5, 0.25 * 0.625, 0.375 * 0.75 ) * tempRGB ) } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB, "math_type" : "multiply" } ),
+				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB ) } | standardLightParams ),
+				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB, "math_type" : "multiply" } ),
 			},
 			output = ( "mixShader", "closure" ),
 			connections = [
@@ -1630,12 +1602,12 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 				"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 				"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB ) } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 1.0 ) * tempRGB, "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB, "math_type" : "multiply" } ),
+				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( tempRGB ) } | standardLightParams ),
+				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : tempRGB, "math_type" : "multiply" } ),
 			},
 			output = ( "mixShader", "closure" ),
 			connections = [
-				( ( "texture", "color" ), ( "tint", "vector2" ) ),
+				( ( "texture", "color" ), ( "tint", "vector1" ) ),
 				( ( "tint", "vector" ), ( "emission", "color" ) ),
 				( ( "surface", "BSDF" ), ( "mixShader", "closure2" ) ),
 				( ( "emission", "emission" ), ( "mixShader", "closure1" ) ),
@@ -1651,7 +1623,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 
 		# Surface with colored emission, light with color input + temperature
 
-		modifiedAttributes = IECoreCycles.ShaderNetworkAlgo.convertUSDMeshLightAttributes( lightWithTexture( imath.Color3f( 0.5, 0.625, 0.75) ) )
+		modifiedAttributes = IECoreCycles.ShaderNetworkAlgo.convertUSDMeshLightAttributes( lightWithTexture( imath.Color3f( 0.5, 0.625, 0.75 ) ) )
 		meshLightSurface = IECoreScene.ShaderNetwork(
 			shaders = {
 				"surface" : IECoreScene.Shader( "principled_bsdf", "cycles:surface", { "emission_color" : imath.Color3f( 0.5, 0.625, 0.75 ) } ),
@@ -1660,12 +1632,12 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 				"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 				"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.125 * 0.5, 0.25 * 0.625, 0.375 * 0.75 ) * tempRGB ) } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB, "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB, "math_type" : "multiply" } ),
+				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB ) } | standardLightParams ),
+				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB, "math_type" : "multiply" } ),
 			},
 			output = ( "mixShader", "closure" ),
 			connections = [
-				( ( "texture", "color" ), ( "tint", "vector2" ) ),
+				( ( "texture", "color" ), ( "tint", "vector1" ) ),
 				( ( "tint", "vector" ), ( "emission", "color" ) ),
 				( ( "surface", "BSDF" ), ( "mixShader", "closure2" ) ),
 				( ( "emission", "emission" ), ( "mixShader", "closure1" ) ),
@@ -1715,10 +1687,10 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"floatAddShaderA" : IECoreScene.Shader( "math", "shader", { "math_type" : "add" } ),
 				"floatAddShaderB" : IECoreScene.Shader( "math", "shader", { "math_type" : "add", "use_clamp" : True } ),
 				"lightPath" : IECoreScene.Shader( "light_path", "shader" ),
-				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( imath.Color3f( 0.5 * .125, 0.625 * 0.25, 0.75 * 0.375 ) * tempRGB ) } | standardLightParams ),
+				"emission" : IECoreScene.Shader( "emission", "shader", { "color" : IECore.Color3fData( tempRGB ) } | standardLightParams ),
 				"lightTexture" : IECoreScene.Shader( "image_texture", "shader", { "filename" : "lightTest.tx" } ),
-				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector1" : imath.Color3f( 0.5, 0.625, 0.75 ), "vector2" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB, "math_type" : "multiply" } ),
-				"tintTemperature" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : tempRGB, "math_type" : "multiply" } ),
+				"tint" : IECoreScene.Shader( "vector_math", "shader", { "vector2" : tempRGB, "math_type" : "multiply" } ),
+				"tint1" : IECoreScene.Shader( "vector_math", "shader", { "math_type" : "multiply" } ),
 			},
 			output = ( "mixShader", "closure" ),
 			connections = [
@@ -1730,10 +1702,10 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				( ( "floatAddShaderA", "value" ), ( "floatAddShaderB", "value1" ) ),
 				( ( "lightPath", "is_transmission_ray" ), ( "floatAddShaderB", "value2" ) ),
 				( ( "floatAddShaderB", "value" ), ( "mixShader", "fac" ) ),
-				( ( "texture", "color" ), ( "tint", "vector1" ) ),
-				( ( "lightTexture", "color" ), ( "tintTemperature", "vector1" ) ),
-				( ( "tintTemperature", "vector" ), ( "tint", "vector2" ) ),
-				( ( "tint", "vector" ), ( "emission", "color" ) ),
+				( ( "lightTexture", "color" ), ( "tint", "vector1" ) ),
+				( ( "texture", "color" ), ( "tint1", "vector1" ) ),
+				( ( "tint", "vector" ), ( "tint1", "vector2" ) ),
+				( ( "tint1", "vector" ), ( "emission", "color" ) ),
 			]
 		)
 
