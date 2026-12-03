@@ -285,6 +285,7 @@ void GafferSceneModule::bindRender()
 				.def_readwrite( "deformationBlur", &GafferScene::Private::RendererAlgo::RenderOptions::deformationBlur )
 				.def_readwrite( "shutter", &GafferScene::Private::RendererAlgo::RenderOptions::shutter )
 				.def_readwrite( "includedPurposes", &GafferScene::Private::RendererAlgo::RenderOptions::includedPurposes )
+				.def( "purposeIncluded", &GafferScene::Private::RendererAlgo::RenderOptions::purposeIncluded )
 				.def( self == self )
 			;
 
