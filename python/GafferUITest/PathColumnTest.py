@@ -173,14 +173,8 @@ class PathColumnTest( GafferUITest.TestCase ) :
 
 			# We can query the full derived type of the column in `instanceCreated()`.
 			self.assertIsInstance( column, PythonColumn )
-			# But we see the object in the state in which is called the base
-			# class `__init__()`. Column subclasses which need to be seen in a
-			# fully constructed state should do all their initialisation before
-			# calling the base class `__init__()`. Hopefully this is not too
-			# onerous.
-			## \todo This could be fixed using a custom metaclass for PathColum -
-			# see NodeGadget binding.
-			self.assertEqual( column.member, "preInitValue" )
+			# Amd we see the object in its fully constructed state.
+			self.assertEqual( column.member, "postInitValue" )
 
 		connection = GafferUI.PathColumn.instanceCreatedSignal().connect( instanceCreated, scoped = True )
 		column = PythonColumn()
