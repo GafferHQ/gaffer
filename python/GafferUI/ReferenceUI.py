@@ -62,7 +62,8 @@ Gaffer.Metadata.registerNode(
 	## \todo Deprecate and remove in favour of `ui:childNodesAreViewable`.
 	"graphEditor:childrenViewable", True,
 
-	"layout:customWidget:fileName:widgetType", "GafferUI.ReferenceUI._FileNameWidget"
+	# Borrowing functionality from Box to avoid duplication.
+	"layout:customWidget:fileName:widgetType", "GafferUI.BoxUI._ReferenceFileNameWidget"
 
 )
 
@@ -88,55 +89,6 @@ def nodeMenuCreateCommand( menu ) :
 		_load( node, filePath, parentWindow = graphEditor.ancestor( GafferUI.Window ) )
 
 	return node
-
-##########################################################################
-# Custom widget for the filename - this forms the header for the node ui.
-##########################################################################
-
-class _FileNameWidget( GafferUI.Widget ) :
-
-	def __init__( self, node, **kw ) :
-
-		row = GafferUI.ListContainer( GafferUI.ListContainer.Orientation.Horizontal, spacing = 4 )
-
-		GafferUI.Widget.__init__( self, row, **kw )
-
-		self.__node = node
-
-		with row :
-
-			label = GafferUI.Label( "File", horizontalAlignment = GafferUI.Label.HorizontalAlignment.Right )
-			label._qtWidget().setFixedWidth( GafferUI.PlugWidget.labelWidth() )
-
-			self.__textWidget = GafferUI.TextWidget( node.fileName().as_posix() if node.fileName() is not None else "", editable = False )
-
-			loadButton = GafferUI.Button( image = "pathChooser.png", hasFrame=False )
-			loadButton.setToolTip( "Load" )
-			loadButton.clickedSignal().connect( Gaffer.WeakMethod( self.__loadClicked ) )
-
-			self.__reloadButton = GafferUI.Button( image = "refresh.png", hasFrame=False )
-			self.__reloadButton.setToolTip( "Reload" )
-			self.__reloadButton.clickedSignal().connect( Gaffer.WeakMethod( self.__reloadClicked ) )
-
-		node.referenceLoadedSignal().connect( Gaffer.WeakMethod( self.__referenceLoaded ) )
-
-	def __loadClicked( self, button ) :
-
-		filePath = _waitForFileName( self.__node.fileName(), parentWindow = self.ancestor( GafferUI.Window ) )
-		if filePath is None :
-			return
-
-		with Gaffer.UndoScope( self.__node.scriptNode() ) :
-			_load( self.__node, filePath, self.ancestor( GafferUI.Window ) )
-
-	def __reloadClicked( self, button ) :
-
-		with Gaffer.UndoScope( self.__node.scriptNode() ) :
-			_load( self.__node, self.__node.fileName(), self.ancestor( GafferUI.Window ) )
-
-	def __referenceLoaded( self, node ) :
-
-		self.__textWidget.setText( node.fileName().as_posix() if node.fileName() is not None else "" )
 
 ##########################################################################
 # Utilities
