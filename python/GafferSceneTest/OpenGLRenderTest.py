@@ -143,3 +143,8 @@ class OpenGLRenderTest( GafferSceneTest.RenderTest ) :
 	def testCropWindow( self ) :
 
 		pass
+
+	@unittest.skip( "USD MeshLight not supported" )
+	def testUSDMeshLight( self ) :
+
+		pass
