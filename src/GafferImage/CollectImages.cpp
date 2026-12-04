@@ -275,6 +275,11 @@ void CollectImages::affects( const Gaffer::Plug *input, AffectedPlugsContainer &
 			outputs.push_back( outPlug()->metadataPlug() );
 		}
 
+		if( input == imagePlug->viewNamesPlug() )
+		{
+			outputs.push_back( outPlug()->viewNamesPlug() );
+		}
+
 		if( input == imagePlug->sampleOffsetsPlug() )
 		{
 			outputs.push_back( outPlug()->sampleOffsetsPlug() );
@@ -292,6 +297,7 @@ void CollectImages::affects( const Gaffer::Plug *input, AffectedPlugsContainer &
 		outputs.push_back( outPlug()->dataWindowPlug() );
 		outputs.push_back( outPlug()->formatPlug() );
 		outputs.push_back( outPlug()->metadataPlug() );
+		outputs.push_back( outPlug()->viewNamesPlug() );
 		outputs.push_back( outPlug()->sampleOffsetsPlug() );
 		outputs.push_back( outPlug()->deepPlug() );
 	}
