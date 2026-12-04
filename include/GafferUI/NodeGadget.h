@@ -132,6 +132,8 @@ class GAFFERUI_API NodeGadget : public Gadget
 		/// Friendship to allow calling `updateFromContextTracker()`.
 		friend class GraphGadget;
 
+		void constructionFinished() override;
+
 		bool m_active;
 
 	private :
@@ -140,26 +142,12 @@ class GAFFERUI_API NodeGadget : public Gadget
 		NoduleSignal m_noduleAddedSignal;
 		NoduleSignal m_noduleRemovedSignal;
 
+		// Friendship for the Python bindings.
+		friend struct IECorePython::RefCountedAccessor;
+
 
 };
 
 IE_CORE_DECLAREPTR( NodeGadget );
-
-/// Overload for the standard `intrusive_ptr_add_ref` defined in RefCounted.h.
-/// This allows us to emit `instanceCreatedSignal()` once the object is fully
-/// constructed and it is safe for slots (especially Python slots) to add
-/// additional references.
-///
-/// > Caution : This won't be called if you assign a new NodeGadget to
-/// > RefCountedPtr rather than NodeGadgetPtr. Don't do that!
-inline void intrusive_ptr_add_ref( NodeGadget *nodeGadget )
-{
-	const bool firstRef = nodeGadget->refCount() == 0;
-	nodeGadget->addRef();
-	if( firstRef )
-	{
-		NodeGadget::instanceCreatedSignal()( nodeGadget );
-	}
-}
 
 } // namespace GafferUI
