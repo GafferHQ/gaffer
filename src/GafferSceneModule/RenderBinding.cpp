@@ -227,10 +227,21 @@ MurmurHash prototypesHashWrapper( const ScenePlug &scene )
 	return GafferScene::Private::PointInstancerAlgo::prototypesHash( &scene );
 }
 
-IECoreScene::PointInstancerPtr flattenWrapper( IECoreScene::PointInstancer &instancer, const  GafferScene::Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug &scene )
+list flattenWrapper( IECoreScene::PointInstancer &instancer, const  GafferScene::Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug &scene )
 {
-	IECorePython::ScopedGILRelease gilRelease;
-	return GafferScene::Private::PointInstancerAlgo::flatten( &instancer, renderOptions, &scene );
+	std::vector< IECoreScene::PointInstancerPtr > rawResult;
+
+	{
+		IECorePython::ScopedGILRelease gilRelease;
+		rawResult = GafferScene::Private::PointInstancerAlgo::flatten( &instancer, renderOptions, &scene );
+	}
+
+	boost::python::list result;
+	for( auto &i : rawResult )
+	{
+		result.append( i );
+	}
+	return result;
 }
 
 } // namespace
@@ -285,6 +296,7 @@ void GafferSceneModule::bindRender()
 				.def_readwrite( "deformationBlur", &GafferScene::Private::RendererAlgo::RenderOptions::deformationBlur )
 				.def_readwrite( "shutter", &GafferScene::Private::RendererAlgo::RenderOptions::shutter )
 				.def_readwrite( "includedPurposes", &GafferScene::Private::RendererAlgo::RenderOptions::includedPurposes )
+				.def( "purposeIncluded", &GafferScene::Private::RendererAlgo::RenderOptions::purposeIncluded )
 				.def( self == self )
 			;
 
