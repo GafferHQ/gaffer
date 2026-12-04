@@ -339,3 +339,36 @@ class CollectImagesTest( GafferImageTest.ImageTestCase ) :
 				"specular.R", "specular.G", "specular.B", "specular.A",
 			] )
 		)
+
+	def testViewNames( self ) :
+
+		left = GafferImage.Constant()
+		left["color"].setValue( imath.Color4f( 1, 0, 0, 1 ) )
+		left["format"].setValue( GafferImage.Format( 1, 1 ) )
+
+		right = GafferImage.Constant()
+		right["color"].setValue( imath.Color4f( 0, 1, 0, 1 ) )
+		right["format"].setValue( GafferImage.Format( 1, 1 ) )
+
+		createViews = GafferImage.CreateViews()
+		createViews["views"].resize( 2 )
+		createViews["views"][0]["name"].setValue( "left" )
+		createViews["views"][0]["value"].setInput( left["out"] )
+		createViews["views"][1]["name"].setValue( "right" )
+		createViews["views"][1]["value"].setInput( right["out"] )
+
+		collect = GafferImage.CollectImages()
+		collect["in"].setInput( createViews["out"] )
+		collect["rootLayers"].setValue( IECore.StringVectorData( [ "diffuse", "specular" ] ) )
+
+		self.assertEqual(
+			collect["out"].viewNames(),
+			IECore.StringVectorData( [ "left", "right" ] )
+		)
+
+		createViews["views"][1]["name"].setValue( "other" )
+
+		self.assertEqual(
+			collect["out"].viewNames(),
+			IECore.StringVectorData( [ "left", "other" ] )
+		)

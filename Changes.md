@@ -6,6 +6,7 @@ Fixes
 
 - Viewer : Fixed bounding boxes enabled by the `gl:primitive:bound` attribute.
 - PointInstancer : Fixed handling of Varying and FaceVarying primitive variables. These are now accepted anywhere a Vertex variable is.
+- CollectImages : Fixed bug preventing update of the output view names when the input views changed.
 
 Build
 -----
