@@ -1,7 +1,16 @@
 1.7.x.x (relative to 1.7.8.0)
 =======
 
+Fixes
+-----
 
+- Viewer : Fixed bounding boxes enabled by the `gl:primitive:bound` attribute.
+- PointInstancer : Fixed handling of Varying and FaceVarying primitive variables. These are now accepted anywhere a Vertex variable is.
+
+Build
+-----
+
+- Cortex : Updated to version 10.7.4.2.
 
 1.7.8.0 (relative to 1.7.7.0)
 =======
