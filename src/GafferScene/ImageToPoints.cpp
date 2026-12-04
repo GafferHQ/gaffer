@@ -390,7 +390,7 @@ IECore::ConstObjectPtr ImageToPoints::computeSource( const Context *context ) co
 		const float alphaThreshold = alphaThresholdPlug()->getValue();
 		for( auto &[name, variable] : pointsPrimitive->variables )
 		{
-			IECore::dispatch(
+			IECore::DataAlgo::dispatch(
 				variable.data.get(),
 				[&] ( auto *typedData ) {
 					using DataType = typename std::remove_pointer_t<decltype( typedData )>;

@@ -123,7 +123,7 @@ Imath::M44f normalTransform( const Imath::M44f &m )
 // refactored to use `if constexpr` )
 void dataResize( Data *data, size_t size )
 {
-	IECore::dispatch( data,
+	IECore::DataAlgo::dispatch( data,
 		[size] ( auto *typedData ) {
 			using DataType = std::remove_pointer_t< decltype( typedData ) >;
 			if constexpr( TypeTraits::IsVectorTypedData< DataType >::value )
@@ -204,7 +204,7 @@ inline void transformPrimVarValue(
 
 inline void copyElements( const Data *sourceData, size_t sourceIndex, Data *destData, size_t destIndex, size_t num, const Imath::M44f &matrix, const Imath::M44f &normalMatrix )
 {
-	IECore::dispatch( destData,
+	IECore::DataAlgo::dispatch( destData,
 		[&] ( auto *typedDestData ) {
 			using DataType = std::remove_pointer_t< decltype( typedDestData ) >;
 			if constexpr( TypeTraits::IsVectorTypedData< DataType >::value )
@@ -277,7 +277,7 @@ inline void copyElements( const Data *sourceData, size_t sourceIndex, Data *dest
 
 IECore::TypeId vectorDataTypeFromDataType( const Data *data )
 {
-	return IECore::dispatch( data,
+	return IECore::DataAlgo::dispatch( data,
 		[] ( auto *typedData ) {
 			using DataType = std::remove_pointer_t< decltype( typedData ) >;
 			if constexpr( TypeTraits::HasValueType< DataType >::value )
@@ -1035,7 +1035,7 @@ IECoreScene::PrimitivePtr mergePrimitivesInternal(
 		// checking that existing entries match correctly
 		for( const auto &[name, var] : prim->variables )
 		{
-			GeometricData::Interpretation interpretation = IECore::getGeometricInterpretation( var.data.get() );
+			GeometricData::Interpretation interpretation = IECore::DataAlgo::getGeometricInterpretation( var.data.get() );
 
 			IECore::TypeId varTypeId = var.data->typeId();
 
@@ -1146,7 +1146,7 @@ IECoreScene::PrimitivePtr mergePrimitivesInternal(
 				continue;
 			}
 
-			varInfo.numData[i] = IECore::size( it->second.data.get() );
+			varInfo.numData[i] = IECore::DataAlgo::size( it->second.data.get() );
 
 			// Only if everything is simple and matches can we skip outputting indices ( though this
 			// is hopefully the most common case )
@@ -1230,7 +1230,7 @@ IECoreScene::PrimitivePtr mergePrimitivesInternal(
 
 		p.data = IECore::runTimeCast<Data>( IECore::Object::create( varInfo.typeId ) );
 
-		IECore::setGeometricInterpretation( p.data.get(), varInfo.interpretation );
+		IECore::DataAlgo::setGeometricInterpretation( p.data.get(), varInfo.interpretation );
 		p.interpolation = varInfo.interpolation;
 		Canceller::check( canceller );
 		dataResize( p.data.get(), accumDataSize );

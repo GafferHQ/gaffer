@@ -66,7 +66,7 @@ namespace {
 template<class F, typename... Args>
 typename std::invoke_result_t<F, Data *, Args&&...> dispatchVectorData( const IECore::Data *data, F &&functor, Args&&... args )
 {
-	IECore::dispatch( data,
+	IECore::DataAlgo::dispatch( data,
 		[&]( const auto *typedData )
 		{
 			using DataType = typename std::remove_cv_t< std::remove_pointer_t< decltype( typedData ) > >;
@@ -370,7 +370,7 @@ struct PrimvarSetup
 			// something effectively non-manifold - instead of 4 faces meeting at each UV, 8 faces meet
 			// at each UV. Neither our code or OpenSubdiv like this very much. We assume in this case that
 			// the desired result is to make a copy of the UV for each independent vertex in space that uses it.
-			const int numBaseElements = IECore::size( var.data.get() );
+			const int numBaseElements = IECore::DataAlgo::size( var.data.get() );
 			std::vector< int > firstVertexForFaceVarying( numBaseElements, -1 );
 			std::unordered_map< FaceVaryingMatch, int, FaceVaryingMatchHash > faceVaryingMatches;
 
@@ -455,7 +455,7 @@ struct PrimvarSetup
 				}
 			);
 
-			IECore::setGeometricInterpretation( m_outData.get(), IECore::getGeometricInterpretation( m_var.data.get() ) );
+			IECore::DataAlgo::setGeometricInterpretation( m_outData.get(), IECore::DataAlgo::getGeometricInterpretation( m_var.data.get() ) );
 		}
 
 		if( outputIndexSize != -1 )
@@ -1342,7 +1342,7 @@ MeshPrimitivePtr MeshAlgo::tessellateMesh(
 		// If we are deduplicating the indices, we are creating new indices past the end of the data,
 		// which point into m_deduplicatedReindex instead, so we need to include that when we tell
 		// OpenSubdiv how many indices there are.
-		channels[i].numValues = IECore::size( s.m_var.data.get() ) + s.m_deduplicatedReindex.size();
+		channels[i].numValues = IECore::DataAlgo::size( s.m_var.data.get() ) + s.m_deduplicatedReindex.size();
 
 		if( s.m_overrideFaceVaryingIndices.size() )
 		{

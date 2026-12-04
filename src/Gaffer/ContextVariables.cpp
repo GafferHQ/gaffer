@@ -160,7 +160,7 @@ void ContextVariables::processContext( Context::EditableScope &context, IECore::
 	IECore::ConstCompoundDataPtr combinedVariables = combinedVariablesPlug()->getValue();
 	for( const auto &variable : combinedVariables->readable() )
 	{
-		IECore::dispatch( variable.second.get(), setFromReadable, context, variable.first );
+		IECore::DataAlgo::dispatch( variable.second.get(), setFromReadable, context, variable.first );
 	}
 	storage = combinedVariables;
 }

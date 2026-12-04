@@ -1195,7 +1195,7 @@ void MergeObjects::compute( Gaffer::ValuePlug *output, const Gaffer::Context *co
 
 			if( sortVarTypeExemplar )
 			{
-				IECore::dispatch( sortVarTypeExemplar,
+				IECore::DataAlgo::dispatch( sortVarTypeExemplar,
 					[&sources, &sortOrder, &sortPrimitiveVariable]( const auto *typed )
 					{
 						using TargetType = typename std::remove_const_t<std::remove_pointer_t<decltype( typed )> >;

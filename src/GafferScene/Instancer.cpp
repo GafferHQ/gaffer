@@ -509,7 +509,7 @@ class Instancer::EngineData : public Data
 				const PrimitiveVariable *vertexInactiveVar = findVertexVariable( m_primitive.get(), inactiveIdVarName );
 				if( vertexInactiveVar )
 				{
-					if( IECore::size( vertexInactiveVar->data.get() ) != numPoints() )
+					if( IECore::DataAlgo::size( vertexInactiveVar->data.get() ) != numPoints() )
 					{
 						throw IECore::Exception( fmt::format( "Inactive primitive variable \"{}\" has incorrect size", inactiveIdVarName ) );
 					}
@@ -841,7 +841,7 @@ class Instancer::EngineData : public Data
 
 				try
 				{
-					IECore::dispatch( v.primVar->data.get(), AccessPrototypeContextVariable(), v, pointIndex, scope );
+					IECore::DataAlgo::dispatch( v.primVar->data.get(), AccessPrototypeContextVariable(), v, pointIndex, scope );
 				}
 				catch( QuantizeException & )
 				{
@@ -869,7 +869,7 @@ class Instancer::EngineData : public Data
 
 			try
 			{
-				IECore::dispatch( v.primVar->data.get(), UniqueHashPrototypeContextVariable(), v, pointIndex, result );
+				IECore::DataAlgo::dispatch( v.primVar->data.get(), UniqueHashPrototypeContextVariable(), v, pointIndex, result );
 			}
 			catch( QuantizeException & )
 			{
@@ -956,7 +956,7 @@ class Instancer::EngineData : public Data
 					continue;
 				}
 				DataPtr d = primVar.second.expandedData();
-				AttributeCreator attributeCreator = dispatch( d.get(), MakeAttributeCreator() );
+				AttributeCreator attributeCreator = DataAlgo::dispatch( d.get(), MakeAttributeCreator() );
 				m_attributeCreators[attributePrefix + primVar.first] = attributeCreator;
 				m_attributesHash.append( primVar.first );
 				d->hash( m_attributesHash );

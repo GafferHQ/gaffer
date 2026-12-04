@@ -948,7 +948,7 @@ bool setCompoundNumericPlugValue( const PlugType *plug, Gaffer::ValuePlug *leafP
 			}
 			else
 			{
-				if( IECore::size( value ) == 1 )
+				if( IECore::DataAlgo::size( value ) == 1 )
 				{
 					typedChild->setValue( 1 );
 					return true;
@@ -1076,7 +1076,7 @@ bool canSetNumericPlugValue( const Data *value )
 		case Int64VectorDataTypeId :
 		case UInt64VectorDataTypeId :
 		case BoolVectorDataTypeId :
-			return IECore::size( value ) == 1;
+			return IECore::DataAlgo::size( value ) == 1;
 		case StringDataTypeId :
 			if( std::is_same_v<typename PlugType::ValueType, bool> )
 			{
@@ -1159,7 +1159,7 @@ bool canSetStringPlugValue( const Data *value )
 		case IECore::StringVectorDataTypeId:
 			return true;
 		case IECore::InternedStringVectorDataTypeId:
-			return IECore::size( value ) == 1;
+			return IECore::DataAlgo::size( value ) == 1;
 		default:
 			return false;
 	}
@@ -1194,7 +1194,7 @@ bool canSetCompoundNumericPlugValue( const Data *value )
 		case IntVectorDataTypeId :
 		case Int64VectorDataTypeId :
 		case BoolVectorDataTypeId :
-			return IECore::size( value ) == 1;
+			return IECore::DataAlgo::size( value ) == 1;
 		default :
 			return false;
 	}

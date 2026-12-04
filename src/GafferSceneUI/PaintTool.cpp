@@ -115,7 +115,7 @@ void ensurePaintOperationAllocated(
 		}
 	}
 
-	if( IECore::size( op.valueData.get() ) != numVerts )
+	if( IECore::DataAlgo::size( op.valueData.get() ) != numVerts )
 	{
 		IECore::dispatch(
 			op.valueData.get(),
@@ -171,7 +171,7 @@ void composePaintOperations( const PrimitiveVariablePaint::Operation &a, const P
 	}
 	else
 	{
-		IECore::dispatch(
+		IECore::DataAlgo::dispatch(
 			b.valueData.get(),
 			[&result, &a, &bOpacity, paintMode, opacity]( const auto *typedBValueData )
 			{

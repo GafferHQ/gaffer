@@ -130,7 +130,7 @@ vector<InstanceAttributeFunction> createInstanceAttributeFunctions( const PointI
 
 	for( const auto &[name, primitiveVariable] : instancer->instanceAttributes() )
 	{
-		IECore::dispatch(
+		IECore::DataAlgo::dispatch(
 
 			primitiveVariable.data.get(),
 

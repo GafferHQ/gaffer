@@ -215,7 +215,7 @@ RtDataType IECoreRenderMan::ParamListAlgo::dataType( IECore::GeometricData::Inte
 
 void IECoreRenderMan::ParamListAlgo::convertParameter( const RtUString &name, const Data *data, RtParamList &paramList )
 {
-	dispatch( data, ParameterConverter(), name, paramList );
+	DataAlgo::dispatch( data, ParameterConverter(), name, paramList );
 }
 
 void IECoreRenderMan::ParamListAlgo::convertParameters( const IECore::CompoundDataMap &parameters, RtParamList &paramList )

@@ -225,7 +225,7 @@ class MeshSplit::MeshSplitterData : public IECore::Data
 			}
 			else
 			{
-				IECore::dispatch( primitiveVariable.data.get(),
+				IECore::DataAlgo::dispatch( primitiveVariable.data.get(),
 					[ this, &names, canceller]( const auto *primVarData )
 					{
 						using DataType = typename std::remove_pointer_t< decltype( primVarData ) >;

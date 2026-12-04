@@ -152,7 +152,7 @@ struct TypedContextVariableCreator : public ContextVariableCreator
 
 std::unique_ptr<ContextVariableCreator> makeContextVariableCreator( const std::string &name, const IECoreScene::PrimitiveVariable &primitiveVariable )
 {
-	return dispatch(
+	return DataAlgo::dispatch(
 
 		primitiveVariable.data.get(),
 

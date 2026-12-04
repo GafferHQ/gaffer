@@ -92,7 +92,7 @@ DataPtr castDataToType( const Data* source, const Data *target )
 		result = source->copy();
 	}
 
-	dispatch( target,
+	DataAlgo::dispatch( target,
 		[source, &result]( const auto *targetTyped )
 		{
 			using TargetType = typename std::remove_const_t<std::remove_pointer_t<decltype( targetTyped )> >;
@@ -101,7 +101,7 @@ DataPtr castDataToType( const Data* source, const Data *target )
 				using TargetValueType = typename TargetType::ValueType;
 				if constexpr( std::is_arithmetic_v< TargetValueType > )
 				{
-					dispatch( source,
+					DataAlgo::dispatch( source,
 						[&result]( const auto *sourceTyped )
 						{
 							using SourceType = typename std::remove_const_t<std::remove_pointer_t<decltype( sourceTyped )> >;
@@ -116,7 +116,7 @@ DataPtr castDataToType( const Data* source, const Data *target )
 
 				if constexpr( TypeTraits::IsVec3<TargetValueType>::value || TypeTraits::IsColor<TargetValueType>::value )
 				{
-					dispatch( source,
+					DataAlgo::dispatch( source,
 						[&result]( const auto *sourceTyped )
 						{
 							using SourceType = typename std::remove_const_t<std::remove_pointer_t<decltype( sourceTyped )> >;

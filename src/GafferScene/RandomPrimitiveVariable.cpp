@@ -251,7 +251,7 @@ SeedFunction createSeedFunction( int seed, const PrimitiveVariable *seedVariable
 		};
 	}
 
-	return IECore::dispatch(
+	return IECore::DataAlgo::dispatch(
 
 		seedVariable->data.get(),
 
@@ -316,7 +316,7 @@ DataPtr dispatchWeightedChoiceDistribution(
 	size_t variableSize, int seed, const PrimitiveVariable *seedVariable
 )
 {
-	return dispatch(
+	return DataAlgo::dispatch(
 
 		values,
 

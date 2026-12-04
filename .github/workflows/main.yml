@@ -78,7 +78,7 @@ jobs:
             testRunner: runuser -u testUser --
             sconsCacheMegabytes: 400
             jobs: 4
-            dependenciesURL: https://github.com/ImageEngine/cortex/releases/download/10.7.4.0/cortex-10.7.4.0-linux-platform25.tar.gz
+            dependenciesURL: https://github.com/ImageEngine/cortex/releases/download/10.8.0.0a1/cortex-10.8.0.0a1-linux-platform25.tar.gz
             extraBuildArguments: CXXSTD=c++17
 
           - name: windows

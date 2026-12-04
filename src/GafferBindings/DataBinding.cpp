@@ -81,7 +81,7 @@ boost::python::object dataToPythonInternal( IECore::Data *data, bool copy, boost
 
 	try
 	{
-		return dispatch( data, DataToPython( copy ) );
+		return DataAlgo::dispatch( data, DataToPython( copy ) );
 	}
 	catch( ... )
 	{

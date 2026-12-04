@@ -249,7 +249,7 @@ Tensor::Tensor( Ort::Value &&value )
 
 Tensor::Tensor( const IECore::ConstDataPtr &data, std::vector<int64_t> shape )
 {
-	IECore::dispatch(
+	IECore::DataAlgo::dispatch(
 		data.get(),
 		[&] ( auto typedData ) -> void {
 

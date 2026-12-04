@@ -94,7 +94,7 @@ IECore::CompoundObjectPtr instanceAttributes( const IECoreScene::PointInstancer 
 			continue;
 		}
 		InstanceAttribute a;
-		auto d = IECore::dispatch( primitiveVariable.data.get(), a, primitiveVariable, pointIndex );
+		auto d = IECore::DataAlgo::dispatch( primitiveVariable.data.get(), a, primitiveVariable, pointIndex );
 		if( d )
 		{
 			result->members()[name] = d;

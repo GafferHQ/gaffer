@@ -303,7 +303,7 @@ QString toString( const T &v, typename std::enable_if<IECore::TypeTraits::IsMatr
 
 std::optional<QString> vectorDataToString( const IECore::Data *data )
 {
-	return IECore::dispatch(
+	return IECore::DataAlgo::dispatch(
 
 		data, [] ( const auto *typedData ) -> std::optional<QString> {
 

@@ -727,7 +727,7 @@ bool TweaksPlug::applyTweaks( IECore::CompoundData *parameters, TweakPlug::Missi
 
 void TweakPlug::applyTweakInternal( IECore::Data *data, const IECore::Data *tweakData, TweakPlug::Mode mode, const std::string &name )
 {
-	IECore::dispatch(
+	IECore::DataAlgo::dispatch(
 		data,
 		[&tweakData, &mode, &name] ( auto dataTyped )
 		{
@@ -739,7 +739,7 @@ void TweakPlug::applyTweakInternal( IECore::Data *data, const IECore::Data *twea
 
 				if( !tweakDataMatchingTyped )
 				{
-					tweakDataConverted = IECore::dispatch( tweakData,
+					tweakDataConverted = IECore::DataAlgo::dispatch( tweakData,
 						[]( const auto *tweakDataTyped )
 						{
 							return convertData<DataType>( tweakDataTyped );
@@ -768,7 +768,7 @@ void TweakPlug::applyTweakInternal( IECore::Data *data, const IECore::Data *twea
 
 IECore::DataPtr TweakPlug::createVectorDataFromElement( const IECore::Data *elementData, size_t size, bool useElementValueAsDefault, const std::string &name )
 {
-	return IECore::dispatch(
+	return IECore::DataAlgo::dispatch(
 		elementData,
 		[&size, &useElementValueAsDefault, &name] ( auto elementDataTyped ) -> IECore::DataPtr
 		{
@@ -837,7 +837,7 @@ IECore::DataPtr TweakPlug::createVectorDataFromElement( const IECore::Data *elem
 
 void TweakPlug::applyVectorElementTweak( IECore::Data *vectorData, const IECore::Data *tweakData, IECore::IntVectorData *indicesData, TweakPlug::Mode mode, const std::string &name, const boost::dynamic_bitset<> *mask )
 {
-	IECore::dispatch( vectorData,
+	IECore::DataAlgo::dispatch( vectorData,
 		[&tweakData, &indicesData, &mode, &name, &mask]( auto *vectorDataTyped )
 		{
 			using SourceType = typename std::remove_pointer_t<decltype( vectorDataTyped )>;
@@ -852,7 +852,7 @@ void TweakPlug::applyVectorElementTweak( IECore::Data *vectorData, const IECore:
 
 				if( !tweakDataMatchingTyped )
 				{
-					tweakDataConverted = IECore::dispatch( tweakData,
+					tweakDataConverted = IECore::DataAlgo::dispatch( tweakData,
 						[]( auto *tweakDataTyped )
 						{
 							return convertData<ElementDataType>( tweakDataTyped );

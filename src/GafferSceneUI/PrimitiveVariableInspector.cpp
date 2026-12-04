@@ -265,7 +265,7 @@ IECore::ConstObjectPtr PrimitiveVariableInspector::value( const GafferScene::Sce
 			return nullptr;
 		}
 
-		auto it = g_geometricInterpretations.find( IECore::getGeometricInterpretation( primitiveVariableHistory->primitiveVariableValue.data.get() ) );
+		auto it = g_geometricInterpretations.find( IECore::DataAlgo::getGeometricInterpretation( primitiveVariableHistory->primitiveVariableValue.data.get() ) );
 		return it != g_geometricInterpretations.end() ? it->second : nullptr;
 	}
 	else if( m_property == Property::Data )

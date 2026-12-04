@@ -659,7 +659,7 @@ class Dispatcher::TaskBatch::Namer
 				}
 
 				DataPtr data = context->getAsData( name );
-				IECore::dispatch(
+				IECore::DataAlgo::dispatch(
 					data.get(),
 					[&] ( const auto *data ) -> void {
 						using DataType = remove_pointer_t<decltype( data )>;

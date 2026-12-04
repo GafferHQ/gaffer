@@ -10,7 +10,10 @@ Features
 Improvements
 ------------
 
-- USD : UsdGeomPointInstancers now always render as optimised native PointInstancer objects. The legacy adaptor which rendered them via an Instancer node has been removed, along with the Viewer's "Expand USD Instancers" menu item.
+- USD :
+  - UsdGeomPointInstancers now always render as optimised native PointInstancer objects. The legacy adaptor which rendered them via an Instancer node has been removed, along with the Viewer's "Expand USD Instancers" menu item.
+  - Fixed loading when a primvars:* attribute conflicts with a primitive variable loaded from a schema attribute, for instance `PointBased.points`. The schema attribute now takes precedence and a warning is emitted.
+  - Fixed loading of non-standard component connections in Arnold materials exported from Solaris.
 - Transform : Added an `extraTransform` plug, allowing an expression to specify the transform as an `M44f` rather than separate translate, rotate and scale components.
 - BoolPlug : Added support for connections from array-valued plugs such as StringVectorDataPlug. The BoolPlug's value is true when the input array is non-empty, and false when the input array is empty.
 - PlugAlgo : Added more type coercions to `setValueFromData()`, allowing BoolPlugs and NumericPlugs to be set from StringData.
@@ -34,6 +37,8 @@ Improvements
 - Node, Box, ShaderTweaks, AttributeTweaks, OptionTweaks : Added ramp items to plug creation menus.
 - SceneAlgo : Improved `history()` performance and reduced memory usage by sharing identical contexts between `History` objects.
 - MetadataWidget : Prevented creation of redundant metadata with the same value as a previously registered fallback.
+- ReverseWinding : The first vertex for each face now remains unchanged, better matching other DCCs.
+- SceneReader, SceneWriter : When reversing the winding on meshes, the first vertex for each face now remains unchanged, better matching other DCCs.
 
 Fixes
 -----
@@ -98,6 +103,7 @@ Build
 - C++ : Updated to C++20.
 - GCC : Updated to 14.2.1 for Linux builds.
 - Boost : Updated to version 1.88.0.
+- Cortex : Updated to version 10.8.0.0a1.
 - Expat : Updated to version 2.10.0.
 - Fmt : Updated to version 12.1.0.
 - FreeType : Updated to version 2.14.3.

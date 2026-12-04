@@ -98,7 +98,7 @@ void filterVectors( CompoundObject *compoundObject, const vector<unsigned char> 
 				value = new BoolVectorData( vector<bool>( d->readable().begin(), d->readable().end() ) );
 			}
 
-			IECore::dispatch(
+			IECore::DataAlgo::dispatch(
 				static_cast<Data *>( value.get() ),
 				[&] ( auto *data ) {
 					using DataType = remove_pointer_t<decltype( data )>;

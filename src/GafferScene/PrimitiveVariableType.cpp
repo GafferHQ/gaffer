@@ -78,15 +78,15 @@ constexpr size_t componentCount()
 DataPtr convertInterpretation( const Data *data, GeometricData::Interpretation interpretation )
 {
 	if(
-		!IECore::trait<TypeTraits::IsGeometricTypedData>( data ) ||
-		IECore::getGeometricInterpretation( data ) == interpretation
+		!IECore::DataAlgo::trait<TypeTraits::IsGeometricTypedData>( data ) ||
+		IECore::DataAlgo::getGeometricInterpretation( data ) == interpretation
 	)
 	{
 		return nullptr;
 	}
 
 	DataPtr result = data->copy();
-	IECore::setGeometricInterpretation( result.get(), interpretation );
+	IECore::DataAlgo::setGeometricInterpretation( result.get(), interpretation );
 	return result;
 }
 
@@ -261,7 +261,7 @@ constexpr bool isConvertible()
 template<typename T>
 DataPtr convertTo( const Data *data, const std::string &name, std::optional<GeometricData::Interpretation> interpretation, const Canceller *canceller )
 {
-	return dispatch(
+	return IECore::DataAlgo::dispatch(
 
 		data,
 
