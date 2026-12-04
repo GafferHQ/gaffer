@@ -56,7 +56,7 @@ class _WidgetMetaclass( Gaffer.Signals.Trackable.__class__ ) :
 
 		cls.pushParent( None ) # Disable auto-parenting of private widgets created in constructor.
 		instance = type.__call__( cls, *args, **kw )
-		instance._postConstructor()
+		instance._constructionFinished()
 		cls.popParent()
 
 		if len( cls.__parentStack ) and cls.__parentStack[-1] is not None :
@@ -727,11 +727,15 @@ class Widget( Gaffer.Signals.Trackable, metaclass = _WidgetMetaclass ) :
 
 	## Called after the Widget's `__init__` method has completed. Useful
 	# for performing operations from a base class after the subclass is
-	# fully constructed. Overrides should call the base class `_postConstructor()`
+	# fully constructed. Overrides should call the base class `_constructionFinished()`
 	# before doing their own work.
-	def _postConstructor( self ) :
+	def _constructionFinished( self ) :
 
-		pass
+		# Fallback for deprecated function name.
+		postConstructor = getattr( self, "_postConstructor", None )
+		if postConstructor is not None :
+			warnings.warn( "Widget._postConstructor() is deprecated, override Widget._constructionFinished() instead.", DeprecationWarning, 2 )
+			postConstructor()
 
 	## Returns the top level QWidget instance used to implement
 	# the GafferUI.Widget functionality.

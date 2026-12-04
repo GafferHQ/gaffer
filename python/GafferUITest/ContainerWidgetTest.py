@@ -145,8 +145,9 @@ class ContainerWidgetTest( GafferUITest.TestCase ) :
 
 				assert( self.parent() is None )
 
-			def _postConstructor( self ) :
+			def _constructionFinished( self ) :
 
+				GafferUI.Label._constructionFinished( self )
 				assert( self.parent() is None )
 
 		with GafferUI.ListContainer() as container:
