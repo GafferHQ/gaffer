@@ -49,7 +49,7 @@ else :
 
 # Determine default archive URL.
 
-defaultURL = "https://github.com/GafferHQ/dependencies/releases/download/12.0.0a4/gafferDependencies-12.0.0a4-{platform}-{vfxPlatform}.{extension}"
+defaultURL = "https://github.com/ImageEngine/cortex/releases/download/10.8.0.0a1/cortex-10.8.0.0a1-{platform}-{vfxPlatform}.{extension}"
 
 # Parse command line arguments.
 
