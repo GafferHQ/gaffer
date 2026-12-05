@@ -801,10 +801,8 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 	if( runTimeCast<const IECoreScene::PointInstancer>( sampledObject.samples[0].get() ) )
 	{
 		IECoreScenePreview::Renderer::PointInstancerSamples samples = IECoreScenePreview::Renderer::staticSamplesCast<IECoreScene::ConstPointInstancerPtr>( sampledObject.samples );
-		if( samples.size() != 1 )
-		{
-			throw IECore::Exception( "TODO support motion blur for pointinstancers" );
-		}
+
+		std::map<IECore::MurmurHash, IECoreScenePreview::Renderer::PointInstancerSamples > resultsByChunk;
 
 		for( auto &sample : samples )
 		{
@@ -823,23 +821,31 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 
 			auto chunks = PointInstancerAlgo::flatten( sample.get(), renderOptions, scene );
 
-			CompoundObjectInterfacePtr result = new CompoundObjectInterface;
-			for( auto &c : chunks )
+			for( auto &[key, pointInstancer] : chunks )
 			{
-				auto prototypes = PointInstancerAlgo::prototypes( c.get(), renderOptions, scene, renderer );
-				if( prototypes.empty() )
-				{
-					// Warning already emitted by `pointInstancerPrototypes()`.
-					return nullptr;
-				}
-				IECoreScenePreview::Renderer::PointInstancerSamples todo( 1, c );
-				result->objects.push_back( renderer->pointInstancer( name, todo, sampledObject.sampleTimes, prototypes, attributes ) );
 
+				IECoreScenePreview::Renderer::PointInstancerSamples &result =
+					resultsByChunk.try_emplace( key ).first->second;
+
+				result.push_back( pointInstancer );
 			}
-			return result;
+
 		}
 
-		//return renderer->pointInstancer( name, samples, sampledObject.sampleTimes, prototypes, attributes );
+		CompoundObjectInterfacePtr results = new CompoundObjectInterface;
+
+		for( auto &[ key, samples ] : resultsByChunk )
+		{
+			auto prototypes = PointInstancerAlgo::prototypes( samples[0].get(), renderOptions, scene, renderer );
+			if( prototypes.empty() )
+			{
+				// Warning already emitted by `pointInstancerPrototypes()`.
+				continue;
+			}
+			results->objects.push_back( renderer->pointInstancer( name, samples, sampledObject.sampleTimes, prototypes, attributes ) );
+		}
+
+		return results;
 	}
 
 	return renderer->object( name, sampledObject.samples, sampledObject.sampleTimes, attributes );

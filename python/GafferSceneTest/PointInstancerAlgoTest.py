@@ -293,7 +293,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				pointInstancer, renderOptions, scenePlug
 			)
 
-		result = sum( [ self.naiveExpand( f, scenePlug, path, renderOptions, True ) for f in flattened ], [] )
+		result = sum( [ self.naiveExpand( f, scenePlug, path, renderOptions, True ) for f in flattened.values() ], [] )
 
 		expectedResult = self.naiveExpand( pointInstancer, scenePlug, path, renderOptions, False )
 		self.assertEqual( len( result ), len( expectedResult ) )
@@ -365,9 +365,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -434,9 +434,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 			self.assertEqual( flattened.numPoints, 2 )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
 
@@ -488,18 +488,18 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					)
 
 					if spherePurpose == "proxy" :
-						self.assertTrue( isinstance( flattened[0], IECoreScene.PointInstancer ) )
-						self.assertTrue( flattened[0].arePrimitiveVariablesValid() )
+						self.assertTrue( isinstance( next( iter( flattened.values() ) ), IECoreScene.PointInstancer ) )
+						self.assertTrue( next( iter( flattened.values() ) ).arePrimitiveVariablesValid() )
 
-						self.assertEqual( flattened[0].numPoints, 2 )
+						self.assertEqual( next( iter( flattened.values() ) ).numPoints, 2 )
 						self.assertEqual(
-							list( flattened[0].getPrototypes() ),
+							list( next( iter( flattened.values() ) ).getPrototypes() ),
 							[
 								"prototype/sphere",
 							]
 						)
 						self.assertEqual(
-							list( flattened[0].getPosition() ),
+							list( next( iter( flattened.values() ) ).getPosition() ),
 							[
 								imath.V3f( 1, 2, 3 ),
 								imath.V3f( 1, 0, 0 ),
@@ -535,9 +535,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
 			pointInstancer = parent["out"]["object"].getValue()
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -572,9 +572,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
 			pointInstancer = parent["out"]["object"].getValue()
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -607,7 +607,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions( pointInstancerNode["out"] ), pointInstancerNode["out"]
 				)
 
-			self.assertEqual( flattened, [] )
+			self.assertEqual( flattened, {} )
 
 			self.assertEqual( len( mh.messages ), 1 )
 			self.assertEqual( mh.messages[0].level, IECore.Msg.Level.Warning )
@@ -642,9 +642,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -685,9 +685,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -723,7 +723,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), pointInstancerNode["out"]
 			)
 
-			self.assertEqual( flattened, [] )
+			self.assertEqual( flattened, {} )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenIDs( self ) :
@@ -751,9 +751,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
 			pointInstancer = parent["out"]["object"].getValue()
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertEqual(
 				list( flattened.getID() ),
@@ -792,9 +792,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -834,9 +834,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -881,9 +881,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			pointInstancer = parent["out"]["object"].getValue()
 			self.assertEqual( pointInstancer, pointInstancerNode["object"].getValue() )
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), parent["out"]
-			)[0]
+			).values() ) )
 
 			self.assertTrue( isinstance( flattened, IECoreScene.PointInstancer ) )
 			self.assertTrue( flattened.arePrimitiveVariablesValid() )
@@ -946,9 +946,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/sphere" )
 			pointInstancer = instancer["out"]["object"].getValue()
 
-			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+			flattened = next( iter( GafferScene.Private.PointInstancerAlgo.flatten(
 				pointInstancer, GafferScene.Private.RendererAlgo.RenderOptions(), instancer["out"]
-			)[0]
+			).values() ) )
 
 			self.assertEqual(
 				len( flattened.getPrototypes() ), numPrototypes * numMeshesInPrototype
@@ -999,9 +999,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 
 		self.assertEqual( len( flattened ), 1 )
-		self.assertEqual( flattened[0].numPoints, 32 )
-		self.assertEqual( list( flattened[0].getPosition() ), [ imath.V3f( top[0], top[1], 0 ) + c for top in [(-1,-1), (1,-1), (-1,1), ( 1, 1 )] for c in pointsCube["out"].object( "/cube" )["P"].data ] )
-		self.assertEqual( list( flattened[0].getID() ), sum( [ [i]*8 for i in range( 4 ) ], [] ) )
+		self.assertEqual( next( iter( flattened.values() ) ).numPoints, 32 )
+		self.assertEqual( list( next( iter( flattened.values() ) ).getPosition() ), [ imath.V3f( top[0], top[1], 0 ) + c for top in [(-1,-1), (1,-1), (-1,1), ( 1, 1 )] for c in pointsCube["out"].object( "/cube" )["P"].data ] )
+		self.assertEqual( list( next( iter( flattened.values() ) ).getID() ), sum( [ [i]*8 for i in range( 4 ) ], [] ) )
 
 		self.assertMatchesNaiveFlatten( outerPointInstancer["out"], "/plane" )
 
@@ -1154,12 +1154,12 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			)
 
 		# check that everything is populated as expected
-		self.assertEqual( sum( [i.numPoints for i in flattened] ), 1125 )
+		self.assertEqual( sum( [i.numPoints for i in flattened.values()] ), 1125 )
 		# TODO - how many chunks this is split into and the primvars in each chunk has a weird influence
 		# from the bug with how facevarying vars on an unsubdivided plain are handled. Make this check
 		# a bit more thorough once that's fixed. ( There's also the question of whether we add a merging
 		# step at the end ). But for the meantime, make sure we're seeing the primvars we expect.
-		self.assertEqual( set( flattened[0].instanceAttributes().keys() ), set( [ "testVarA", "testVarB", "N" ] ) )
+		self.assertEqual( set( next( iter( flattened.values() ) ).instanceAttributes().keys() ), set( [ "testVarA", "testVarB", "N", "uv" ] ) )
 
 		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
 
@@ -1257,7 +1257,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			'While flattening to render, data type mismatch for "testVar" between "V3fVectorData" and "V2fVectorData"'
 		)
 
-		self.assertEqual( flattened[0]["testVar"].data, IECore.V3fVectorData(
+		self.assertEqual( next( iter( flattened.values() ) )["testVar"].data, IECore.V3fVectorData(
 			[ imath.V3f( i[0], i[1], 0 ) for i in [
 				( -0.5, -0.5 ), ( 0.5, -0.5), ( -0.5, 0.5 ), ( 0.5, 0.5 ),
 				( 0, 0 ), ( 0, 0 ), ( 0, 0 ), ( 0, 0 )
@@ -1351,7 +1351,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					instancer["out"].object( "/plane" ), GafferScene.Private.RendererAlgo.RenderOptions(),
 					instancer["out"]
 				)
-				return sum( [i.numPoints for i in flattened] )
+				return sum( [i.numPoints for i in flattened.values()] )
 
 		self.assertEqual( flattenedPointCount(), 1125 )
 		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
@@ -1432,7 +1432,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 					instancer["out"].object( "/plane" ), options,
 					instancer["out"]
 				)
-				return sum( [i.numPoints for i in flattened] )
+				return sum( [i.numPoints for i in flattened.values()] )
 
 		self.assertEqual( flattenedPointCount(), 1125 )
 		self.assertMatchesNaiveFlatten( instancer["out"], "/plane", options )

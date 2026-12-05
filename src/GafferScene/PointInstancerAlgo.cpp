@@ -453,8 +453,8 @@ bool constexpr hasZeroConstructor()
 template<class GetPrototypeFunctor>
 void fillPrimVars(
 	const IECoreScene::PointInstancer *instancer,
-	const size_t numPrototypes,
-	GetPrototypeFunctor &&getPrototype,
+	const size_t numSources,
+	GetPrototypeFunctor &&getSource,
 	const vector<size_t> &pointOffsets,
 	const size_t numFlattenedPoints,
 	PrimitiveVariableMap &resultMap
@@ -465,28 +465,37 @@ void fillPrimVars(
 
 	// To save the caller having to explicitly pass in a variable map, we find the prim vars used by the
 	// prototypes by finding the first valid prototype.
-	const FlattenedPrototypeChunk *firstValidPrototype = nullptr;
-	for( size_t i = 0; i < numPrototypes; i++ )
+	const PrimitiveVariableMap *firstValidPrimVars = nullptr;
+	for( size_t i = 0; i < numSources; i++ )
 	{
 		if( pointOffsets[i] == g_hiddenPointOffset )
 		{
 			continue;
 		}
 
-		firstValidPrototype = getPrototype( i );
-		if( firstValidPrototype )
+		auto [ sourcePrimVars, sourceSize ] = getSource( i );
+		if( sourcePrimVars )
 		{
+			firstValidPrimVars = sourcePrimVars;
 			break;
 		}
 	}
 
 	// Every chunk must have at least one prototype in it
-	assert( firstValidPrototype );
+	assert( firstValidPrimVars );
 
 	// Every prototype in the current chunk is required to have the same prim vars, so we can just take
 	// the prim vars from the first one.
-	for( const auto &[name, primitiveVariable] : firstValidPrototype->primVarOverrides )
+	for( const auto &[name, primitiveVariable] : *firstValidPrimVars )
 	{
+		if( !(
+			primitiveVariable.interpolation == PrimitiveVariable::Interpolation::Vertex ||
+			primitiveVariable.interpolation == PrimitiveVariable::Interpolation::Varying
+		) )
+		{
+			continue;
+		}
+
 		IECore::DataPtr data = createFlattenedPrimitiveVariableData( primitiveVariable, numFlattenedPoints );
 		if( data )
 		{
@@ -522,7 +531,7 @@ void fillPrimVars(
 		// one task per thread.
 		tbb::blocked_range2d<size_t, size_t>(
 			0, procVars.size(), 1,
-			0, numPrototypes, ( numPrototypes * procVars.size() ) / tbb::this_task_arena::max_concurrency() + 1
+			0, numSources, ( numSources * procVars.size() ) / tbb::this_task_arena::max_concurrency() + 1
 		),
 
 		[&]( const tbb::blocked_range2d<size_t, size_t> &r )
@@ -550,7 +559,16 @@ void fillPrimVars(
 						std::optional<PrimitiveVariable::IndexedView<typename DataType::ValueType::value_type>> sourceIndexedView;
 						if( instancer )
 						{
-							sourceIndexedView = *instancer->variableIndexedView<DataType>( varName, PrimitiveVariable::Interpolation::Vertex, false );
+							sourceIndexedView = *instancer->variableIndexedView<DataType>(
+								varName, PrimitiveVariable::Interpolation::Vertex, false
+							);
+
+							if( !sourceIndexedView )
+							{
+								sourceIndexedView = *instancer->variableIndexedView<DataType>(
+									varName, PrimitiveVariable::Interpolation::Varying, false
+								);
+							}
 						}
 
 						// TODO - it would be easy to deal with std::vector<bool> here - we could just
@@ -570,20 +588,23 @@ void fillPrimVars(
 
 							size_t flattenedIndex = pointOffsets[pointIndex];
 
-							const FlattenedPrototypeChunk *p = getPrototype(pointIndex);
+							const auto [ sourcePrimVars, sourceSize ] = getSource( pointIndex );
 
-							// If flattenedIndex is valid, we must have a prototype.
-							assert( p );
+							// If flattenedIndex is valid, we must have a source.
+							assert( sourcePrimVars );
 
-							size_t numFlattenedPoints = p->locations.size();
-
-							if( p->primVarOverrides.size() )
+							if( sourcePrimVars->size() )
 							{
-								const auto nestedData = p->primVarOverrides.find( varName );
-								if( nestedData != p->primVarOverrides.end() )
+								const auto nestedPrimVar = sourcePrimVars->find( varName );
+								if(
+									nestedPrimVar != sourcePrimVars->end() && (
+										nestedPrimVar->second.interpolation == PrimitiveVariable::Interpolation::Vertex ||
+										nestedPrimVar->second.interpolation == PrimitiveVariable::Interpolation::Varying
+									)
+								)
 								{
 									const DataType* typedNestedData = IECore::runTimeCast<DataType>(
-										nestedData->second.data.get()
+										nestedPrimVar->second.data.get()
 									);
 									if( typedNestedData )
 									{
@@ -595,7 +616,7 @@ void fillPrimVars(
 									std::lock_guard warningLock( warningMutex );
 									warning = fmt::format(
 										"While flattening to render, data type mismatch for \"{}\" between \"{}\" and \"{}\"",
-										varName, DataType::staticTypeName(), nestedData->second.data->typeName()
+										varName, DataType::staticTypeName(), nestedPrimVar->second.data->typeName()
 									);
 
 									// Since we have mismatched data types, we can't use this primvar - we'll
@@ -606,7 +627,7 @@ void fillPrimVars(
 									{
 										std::fill(
 											result.begin() + flattenedIndex,
-											result.begin() + flattenedIndex + numFlattenedPoints,
+											result.begin() + flattenedIndex + sourceSize,
 											typename DataType::ValueType::value_type( 0 )
 										);
 									}
@@ -619,11 +640,19 @@ void fillPrimVars(
 							// every point in this range gets the value from sourceIndexedView
 
 							// We only get here if the variable is being set by the prototype or by the instancer.
-							assert( sourceIndexedView );
+							if( !sourceIndexedView )
+							{
+								// The only way I can think of this happening is setting up a prim var on the
+								// parent instancer with the wrong iterpolation, and overriding it in a nested
+								// instancer.
+								throw IECore::Exception( fmt::format(
+									"Corrupted primitive variable \"{}\"", varName
+								) );
+							}
 
 							std::fill(
 								result.begin() + flattenedIndex,
-								result.begin() + flattenedIndex + numFlattenedPoints,
+								result.begin() + flattenedIndex + sourceSize,
 								(*sourceIndexedView)[pointIndex]
 							);
 						}
@@ -698,9 +727,13 @@ std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( 
 		fillPrimVars(
 			instancer,
 			prototypeIndex.size(),
-			[&flattening, &prototypeIndex]( size_t i )
+			[&flattening, &prototypeIndex]( size_t i ) -> std::pair< const PrimitiveVariableMap*, size_t >
 			{
-				return flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+				const FlattenedPrototypeChunk* flattenedPrototypeChunk = flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+				return {
+					flattenedPrototypeChunk ? &flattenedPrototypeChunk->primVarOverrides : nullptr,
+					flattenedPrototypeChunk ? flattenedPrototypeChunk->locations.size() : 0
+				};
 			},
 			flattening.pointOffsets, flattening.numFlattenedPoints, result->primVarOverrides
 		);
@@ -897,9 +930,13 @@ FlattenedPrototype flattenedPrototype(
 		fillPrimVars(
 			nullptr,
 			contributors.size(),
-			[&contributors]( size_t i )
+			// \todo Remove "= contributors" once we're on C++20 with support for capturing structured bindings
+			[&contributors = contributors]( size_t i ) -> std::pair< const PrimitiveVariableMap*, size_t >
 			{
-				return contributors[ i ];
+				return {
+					contributors[i] ? &contributors[i]->primVarOverrides : nullptr,
+					contributors[i] ? contributors[i]->locations.size() : 0
+				};
 			},
 			pointOffsets, numFlattenedPoints, result[ key ]->primVarOverrides
 		);
@@ -1014,9 +1051,50 @@ void extractScaleAndOrientation( const M44f &m, V3f &scale, Quatf &orientation )
 	);
 }
 
+IECoreScene::PointInstancerPtr mergePointInstancers( IECoreScene::PointInstancerPtr &&a, IECoreScene::PointInstancerPtr &&b )
+{
+	size_t combinedNum = a->getNumPoints() + b->getNumPoints();
+	PointInstancerPtr result = new PointInstancer( combinedNum );
+
+	StringVectorDataPtr combinedPrototypeRootsData = a->variableData<StringVectorData>(
+		"prototypeRoots", PrimitiveVariable::Constant
+	);
+	auto &combinedPrototypeRoots = combinedPrototypeRootsData->writable();
+
+	for( int &i : b->variableData<IntVectorData>( "prototypeIndex" )->writable() )
+	{
+		i += combinedPrototypeRoots.size();
+	}
+
+	StringVectorDataPtr bPrototypeRootsData = b->variableData<StringVectorData>(
+		"prototypeRoots", PrimitiveVariable::Constant
+	);
+	auto &bPrototypeRoots = bPrototypeRootsData->readable();
+	combinedPrototypeRoots.insert( combinedPrototypeRoots.end(), bPrototypeRoots.begin(), bPrototypeRoots.end() );
+
+	result->setPrototypes( combinedPrototypeRootsData );
+
+	vector<size_t> pointOffsets = { 0, a->getNumPoints() };
+
+	fillPrimVars(
+		nullptr,
+		2,
+		[&]( size_t i ) -> std::pair< const PrimitiveVariableMap*, size_t >
+		{
+			return {
+				i ? &b->variables : &a->variables,
+				i ? b->getNumPoints() : a->getNumPoints()
+			};
+		},
+		pointOffsets, combinedNum, result->variables
+	);
+
+	return result;
+}
+
 } // namespace
 
-std::vector<IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene )
+std::map<IECore::MurmurHash,IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene )
 {
 	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene );
 
@@ -1025,7 +1103,7 @@ std::vector<IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten
 		return {};
 	}
 
-	std::vector< PointInstancerPtr > results;
+	std::map< IECore::MurmurHash, PointInstancerPtr > results;
 
 	for( auto &[ key, flatteningPtr ] : flatteningInfo )
 	{
@@ -1119,17 +1197,34 @@ std::vector<IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten
 		fillPrimVars(
 			instancer,
 			prototypeIndex.size(),
-			[&flattening, &prototypeIndex]( size_t i )
+			[&flattening, &prototypeIndex]( size_t i ) -> std::pair< const PrimitiveVariableMap*, size_t >
 			{
-				return flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+				const FlattenedPrototypeChunk* flattenedPrototypeChunk = flattening.flattenedPrototypes[ prototypeIndex[i] ].get();
+				return {
+					flattenedPrototypeChunk ? &flattenedPrototypeChunk->primVarOverrides : nullptr,
+					flattenedPrototypeChunk ? flattenedPrototypeChunk->locations.size() : 0
+				};
 			},
 			flattening.pointOffsets, flattening.numFlattenedPoints, result->variables
 		);
 
-		results.push_back( result );
-	}
+		IECore::MurmurHash resultKey = primVarsMatchKey( result->variables );
 
-	// TODO - should we merge results if two have same primvar set?
+		auto existingIt = results.find( resultKey );
+		if( existingIt != results.end() )
+		{
+			// Corner case : It's possible for two chunks that are processed using different
+			// sets of prim vars to end up having the same prim vars after processing ( ie.
+			// if the instanceAttributes() of this instancer are a superset of the
+			// instanceAttributes of nested instancers ). In this case, as a final step, we
+			// need to merge the point instancers produced by the two chunks.
+			results[resultKey] = mergePointInstancers( std::move( existingIt->second ), std::move( result ) );
+		}
+		else
+		{
+			results[resultKey] = result;
+		}
+	}
 
 	return results;
 }

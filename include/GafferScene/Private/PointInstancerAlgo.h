@@ -59,7 +59,9 @@ GAFFERSCENE_API std::vector<IECoreScenePreview::Renderer::Prototype> prototypes(
 /// Flattens a PointInstancer so that it refers only to leaf-level locations. Adds additional points
 /// as necessary whenever an input prototype contains multiple leaf locations. Also transfers transforms
 /// from the prototypes onto the points, so we don't need to pass prototype transforms to the Renderer.
-/// Omits invisible points, since there is no point passing them to the renderer.
-GAFFERSCENE_API std::vector<IECoreScene::PointInstancerPtr> flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene );
+/// Omits invisible points, since there is no point passing them to the renderer. Returns a separate
+/// PointInstancer for each set of primitive variables that result from flattening, with a key that
+/// corresponds to the variable set.
+GAFFERSCENE_API std::map<IECore::MurmurHash, IECoreScene::PointInstancerPtr> flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene );
 
 } // namespace GafferScene::Private::PointInstancerAlgo
