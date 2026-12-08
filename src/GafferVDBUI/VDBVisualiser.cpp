@@ -327,27 +327,29 @@ class VDBVisualiser : public ObjectVisualiser
 
 			// Choose which grid to visualise.
 
-			const std::vector<std::string> names = vdbObject->gridNames();
+			const std::vector<std::string> names = vdbObject->fieldNames();
 			if( names.empty() )
 			{
 				return m_defaultVisualisations;
 			}
 
-			string gridName;
+			string fieldName;
 			if( std::find( names.begin(), names.end(), "density" ) != names.end() )
 			{
-				gridName = "density";
+				fieldName = "density";
 			}
 			else if( std::find( names.begin(), names.end(), "density_level_0" ) != names.end()  )
 			{
-				gridName = "density_level_0";
+				fieldName = "density_level_0";
 			}
 			else
 			{
-				gridName = names[0];
+				fieldName = names[0];
 			}
 
-			openvdb::GridBase::ConstPtr grid = vdbObject->findGrid( gridName );
+			VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+			assert( field );
+			openvdb::GridBase::ConstPtr grid = field->grid();
 
 			// Build the visualisation.
 
