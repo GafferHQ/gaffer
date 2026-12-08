@@ -43,6 +43,7 @@
 #include "Gaffer/NumericPlug.h"
 #include "Gaffer/PlugAlgo.h"
 #include "Gaffer/RampPlug.h"
+#include "Gaffer/Reference.h"
 #include "Gaffer/ScriptNode.h"
 #include "Gaffer/Spreadsheet.h"
 #include "Gaffer/StandardSet.h"
@@ -763,7 +764,10 @@ void Box::loadReferenceInternal( const std::filesystem::path &fileName )
 	{
 		if( Node *node = getChild<Node>( i ) )
 		{
-			removeChild( node );
+			if( isReferenceable( node ) )
+			{
+				removeChild( node );
+			}
 		}
 		i--;
 	}
@@ -867,26 +871,27 @@ bool Box::isReferenceable( const GraphComponent *descendant ) const
 		return false;
 	}
 
-	if( runTimeCast<const Node>( descendant ) )
+	// There are two classes of plug that we definitely don't want to include
+	// in exported references :
+	//
+	// 1. The `user` plug and its children. We want the `user` namespace
+	//    to be available to users of the reference, so it must be empty
+	//    when exported.
+	// 2. Plugs prefixed with `__`. These are hidden plugs created by
+	//    various UI components, for example to store the node's position
+	//    in the GraphEditor. Arguably these should be metadata instead,
+	//    but until they are, we need to ignore them.
+	if(
+		descendant == userPlug() ||
+		(runTimeCast<const Plug>( descendant ) && boost::starts_with( descendant->getName().c_str(), "__" ) )
+	)
 	{
-		return true;
-	}
-	else if( auto plug = runTimeCast<const Plug>( descendant ) )
-	{
-		// There are two classes of plug that we don't want to include
-		// in exported references :
-		//
-		// 1. The `user` plug and its children. We want the `user` namespace
-		//    to be available to users of the reference, so it must be empty
-		//    when exported.
-		// 2. Plugs prefixed with `__`. These are hidden plugs created by
-		//    various UI components, for example to store the node's position
-		//    in the GraphEditor. Arguably these should be metadata instead,
-		//    but until they are, we need to ignore them.
-		return plug != userPlug() && !boost::starts_with( plug->getName().c_str(), "__" );
+		return false;
 	}
 
-	return false;
+	// Otherwise we defer to `childIsReferenceable()`, which can be overridden
+	// by derived classes.
+	return childIsReferenceable( descendant );
 }
 
 bool Box::hasMetadataEdit( const Plug *plug, const IECore::InternedString key ) const
@@ -908,4 +913,30 @@ void Box::constructionFinished()
 {
 	SubGraph::constructionFinished();
 	instanceCreatedSignal()( this );
+}
+
+bool Box::childIsReferenceable( const GraphComponent *child ) const
+{
+	if( runTimeCast<const Node>( child ) )
+	{
+		return true;
+	}
+	else if( auto plug = runTimeCast<const Plug>( child ) )
+	{
+		const auto tId = typeId();
+		if( tId == Box::staticTypeId() || tId == Reference::staticTypeId() )
+		{
+			return true;
+		}
+		else
+		{
+			// Backwards compatibility for old subclasses, which used
+			// the Dynamic flag to identify referenceable plugs.
+			/// \todo Remove, and require that subclasses override
+			/// `childIsReferenceable()` instead.
+			return plug->getFlags( Plug::Dynamic );
+		}
+	}
+
+	return false;
 }
