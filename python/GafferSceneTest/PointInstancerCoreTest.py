@@ -51,10 +51,11 @@ class PointInstancerCoreTest( GafferSceneTest.SceneTestCase ) :
 
 		points = IECoreScene.PointsPrimitive( IECore.V3fVectorData( [ imath.V3f( x ) for x in range( 0, 10 ) ] ) )
 		mesh = IECoreScene.MeshPrimitive.createSphere( 1 )
+		plane = IECoreScene.MeshPrimitive.createPlane( imath.Box2f( imath.V2f( -1 ), imath.V2f( 1 ) ), imath.V2i( 1 ) )
 
 		core = GafferScene.PointInstancerCore()
 
-		for inputPrimitive in [ points, mesh ] :
+		for inputPrimitive in [ points, mesh, plane ] :
 
 			core["inPoints"].setValue( inputPrimitive )
 
@@ -67,6 +68,7 @@ class PointInstancerCoreTest( GafferSceneTest.SceneTestCase ) :
 					IECoreScene.PrimitiveVariable.Interpolation.Constant,
 					IECoreScene.PrimitiveVariable.Interpolation.Vertex
 				) :
+					self.assertNotIn( k, pointInstancer )
 					continue
 				self.assertEqual( pointInstancer[k], inputPrimitive[k] )
 
