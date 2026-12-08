@@ -110,6 +110,7 @@ Breaking Changes
   - Rederived from Box, and deprecated. Use Box instead.
   - Removed support for loading `.grf` files from versions prior to 0.18.0.0.
 - USDMeshLight : Lights with `enableColorTemperature` enabled will now tint the resulting light color with the color temperature.
+- shaders : Built in OSL shaders are now stored directly in the `shaders/` directory instead of in sub-directories, and prefixed with "gfr" to ensure uniqueness. This improves compatibility with other applications that don't support subdirectories. Exported files will now contain shader names like `gfrFloatToColor` instead of `Conversion/FloatToColor`. The directory `shaders/__legacyShaders` contains all the shaders under their old names, to ensure that files from Gaffer 1.7 will still render in 1.8, but this backwards compatibility will likely be removed in Gaffer 1.9. All user facing behaviour should stay exactly the same.
 
 Build
 -----

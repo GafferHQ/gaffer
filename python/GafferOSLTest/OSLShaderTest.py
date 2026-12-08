@@ -1384,7 +1384,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		self.assertIn( "osl:surface", script["ShaderAssignment"]["out"].attributes( "/sphere" ) )
 		network = script["ShaderAssignment"]["out"].attributes( "/sphere" )["osl:surface"]
 		self.assertIsInstance( network, IECoreScene.ShaderNetwork )
-		self.assertEqual( network.outputShader().name, "Surface/Constant" )
+		self.assertEqual( network.outputShader().name, "gfrConstant" )
 
 	def testLoadColorToVectorFromVersion1_3( self ) :
 
@@ -1457,7 +1457,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 			script = Gaffer.ScriptNode()
 			script.execute( deprecatedSpline )
 
-			self.assertEqual( script["ColorSpline"]["name"].getValue(), "Pattern/ColorRamp" )
+			self.assertEqual( script["ColorSpline"]["name"].getValue(), "gfrColorRamp" )
 			self.assertEqual( script["ColorSpline"]["parameters"]["direction"].getValue(), direction )
 
 			self.assertEqual( script["ColorSpline"]["parameters"]["ramp"]["interpolation"].getValue(), int( IECore.RampInterpolation.BSpline ) )
