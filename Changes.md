@@ -104,7 +104,7 @@ Build
 - C++ : Updated to C++20.
 - GCC : Updated to 14.2.1 for Linux builds.
 - Boost : Updated to version 1.88.0.
-- Cortex : Updated to version 10.8.0.0a1.
+- Cortex : Updated to version 10.8.0.0a2.
 - Expat : Updated to version 2.10.0.
 - Fmt : Updated to version 12.1.0.
 - FreeType : Updated to version 2.14.3.
