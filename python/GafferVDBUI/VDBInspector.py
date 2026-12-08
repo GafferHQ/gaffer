@@ -41,13 +41,13 @@ import IECoreVDB
 
 import functools
 
-def __gridMinValue( objectPlug, gridName ) :
+def __fieldMinValue( objectPlug, fieldName ) :
 
-	return _GafferVDBUI._gridMinMaxValue( objectPlug, gridName )["min"]
+	return _GafferVDBUI._fieldMinMaxValue( objectPlug, fieldName )["min"]
 
-def __gridMaxValue( objectPlug, gridName ) :
+def __fieldMaxValue( objectPlug, fieldName ) :
 
-	return _GafferVDBUI._gridMinMaxValue( objectPlug, gridName )["max"]
+	return _GafferVDBUI._fieldMinMaxValue( objectPlug, fieldName )["max"]
 
 def __vdbInspectors( scene, editScope ) :
 
@@ -57,48 +57,48 @@ def __vdbInspectors( scene, editScope ) :
 	if not isinstance( vdb, IECoreVDB.VDBObject ) :
 		return result
 
-	for gridName in sorted( vdb.gridNames() ) :
+	for fieldName in sorted( vdb.fieldNames() ) :
 
-		# All our inspectors use C++ functions provided by `GafferVDBUIModule.cpp`. We must
-		# not even call `vdb.findGrid()` from Python, because we would get the non-const
-		# version which would mark the grids as modified, causing `vdb.unmodifiedFromFile()`
-		# to return `False`. Which in turn would make rendering less efficient than necessary.
+		# All our inspectors use C++ functions provided by `GafferVDBUIModule.cpp`. We don't
+		# expose `vdb.readableField()` because it cannot be guaranteed const in Python.
+		# Using `vdb.writableField()` would mark the fields as modified, causing `vdb.fileName()`
+		# to return empty-string. Which in turn would make rendering less efficient than necessary.
 		#
 		# We can't register the inspectors from C++, because no C++ API for doing that has
 		# been exposed yet.
 
 		result.extend( [
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Value Type",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._gridValueType, gridName = gridName ) )
+				f"Fields/{fieldName}/Value Type",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._fieldValueType, fieldName = fieldName ) )
 			),
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Min Value",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( __gridMinValue, gridName = gridName ) )
+				f"Fields/{fieldName}/Min Value",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( __fieldMinValue, fieldName = fieldName ) )
 			),
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Max Value",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( __gridMaxValue, gridName = gridName ) )
+				f"Fields/{fieldName}/Max Value",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( __fieldMaxValue, fieldName = fieldName ) )
 			),
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Active Voxels",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._gridActiveVoxels, gridName = gridName ) )
+				f"Fields/{fieldName}/Active Voxels",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._fieldActiveVoxels, fieldName = fieldName ) )
 			),
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Voxel Bound",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._gridVoxelBound, gridName = gridName ) )
+				f"Fields/{fieldName}/Voxel Bound",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._fieldVoxelBound, fieldName = fieldName ) )
 			),
 			GafferSceneUI.SceneInspector.Inspection(
-				f"Grids/{gridName}/Memory Usage",
-				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._gridMemoryUsage, gridName = gridName ) )
+				f"Fields/{fieldName}/Memory Usage",
+				GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._fieldMemoryUsage, fieldName = fieldName ) )
 			),
 		] )
 
-		for key in sorted( _GafferVDBUI._gridMetadataNames( scene["object"], gridName ) ) :
+		for key in sorted( _GafferVDBUI._fieldMetadataNames( scene["object"], fieldName ) ) :
 			result.append(
 				GafferSceneUI.SceneInspector.Inspection(
-					f"Grids/{gridName}/Metadata/{key}",
-					GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._gridMetadata, gridName = gridName, metadataName = key ) )
+					f"Fields/{fieldName}/Metadata/{key}",
+					GafferSceneUI.Private.BasicInspector( scene["object"], editScope, functools.partial( _GafferVDBUI._fieldMetadata, fieldName = fieldName, metadataName = key ) )
 				)
 			)
 

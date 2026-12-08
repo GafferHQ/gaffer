@@ -77,24 +77,25 @@ DataPtr dataFromVDB( const openvdb::math::half &value )
 	return new HalfData( (float)value );
 }
 
-openvdb::GridBase::ConstPtr grid( const ObjectPlug &objectPlug, const std::string &gridName )
+openvdb::GridBase::ConstPtr grid( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	ConstVDBObjectPtr vdbObject = runTimeCast<const VDBObject>( objectPlug.getValue() );
-	return vdbObject ? vdbObject->findGrid( gridName ) : nullptr;
+	VDBObject::ConstFieldPtr field = vdbObject ? vdbObject->readableField( fieldName ) : nullptr;
+	return field ? field->grid() : nullptr;
 }
 
-StringDataPtr gridValueType( const ObjectPlug &objectPlug, const std::string &gridName )
+StringDataPtr fieldValueType( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	openvdb::GridBase::ConstPtr g = grid( objectPlug, gridName );
+	openvdb::GridBase::ConstPtr g = grid( objectPlug, fieldName );
 	return g ? new StringData( g->valueType() ) : nullptr;
 }
 
-StringVectorDataPtr gridMetadataNames( const ObjectPlug &objectPlug, const std::string &gridName )
+StringVectorDataPtr fieldMetadataNames( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
 	StringVectorDataPtr result = new StringVectorData;
-	if( openvdb::GridBase::ConstPtr g = grid( objectPlug, gridName ) )
+	if( openvdb::GridBase::ConstPtr g = grid( objectPlug, fieldName ) )
 	{
 		for( auto it = g->beginMeta(); it != g->endMeta(); ++it )
 		{
@@ -104,10 +105,10 @@ StringVectorDataPtr gridMetadataNames( const ObjectPlug &objectPlug, const std::
 	return result;
 }
 
-DataPtr gridMetadata( const ObjectPlug &objectPlug, const std::string &gridName, const std::string &metadataName )
+DataPtr fieldMetadata( const ObjectPlug &objectPlug, const std::string &fieldName, const std::string &metadataName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	if( openvdb::GridBase::ConstPtr g = grid( objectPlug, gridName ) )
+	if( openvdb::GridBase::ConstPtr g = grid( objectPlug, fieldName ) )
 	{
 		openvdb::Metadata::ConstPtr m = (*g)[metadataName];
 		if( !m )
@@ -154,14 +155,14 @@ DataPtr gridMetadata( const ObjectPlug &objectPlug, const std::string &gridName,
 	return nullptr;
 }
 
-struct GridPropertyCacheGetterKey
+struct FieldPropertyCacheGetterKey
 {
 
-	GridPropertyCacheGetterKey( const ObjectPlug *objectPlug, const std::string &gridName )
-		:	objectPlug( objectPlug ), gridName( gridName )
+	FieldPropertyCacheGetterKey( const ObjectPlug *objectPlug, const std::string &fieldName )
+		:	objectPlug( objectPlug ), fieldName( fieldName )
 	{
 		hash = objectPlug->hash();
-		hash.append( gridName );
+		hash.append( fieldName );
 	}
 
 	operator const IECore::MurmurHash &() const
@@ -171,20 +172,20 @@ struct GridPropertyCacheGetterKey
 
 	IECore::MurmurHash hash;
 	const ObjectPlug *objectPlug;
-	const string gridName;
+	const string fieldName;
 
 };
 
-struct GridPropertyCache : public IECorePreview::LRUCache<MurmurHash, ConstDataPtr, IECorePreview::LRUCachePolicy::Parallel, GridPropertyCacheGetterKey>
+struct FieldPropertyCache : public IECorePreview::LRUCache<MurmurHash, ConstDataPtr, IECorePreview::LRUCachePolicy::Parallel, FieldPropertyCacheGetterKey>
 {
 
 	using PropertyGetter = std::function<ConstDataPtr ( const openvdb::GridBase *grid )>;
 
-	GridPropertyCache( PropertyGetter propertyGetter )
-		:	IECorePreview::LRUCache<MurmurHash, ConstDataPtr, IECorePreview::LRUCachePolicy::Parallel, GridPropertyCacheGetterKey>(
-				[propertyGetter] ( const GridPropertyCacheGetterKey &key, size_t &cost, const IECore::Canceller *canceller ) -> ConstDataPtr {
+	FieldPropertyCache( PropertyGetter propertyGetter )
+		:	IECorePreview::LRUCache<MurmurHash, ConstDataPtr, IECorePreview::LRUCachePolicy::Parallel, FieldPropertyCacheGetterKey>(
+				[propertyGetter] ( const FieldPropertyCacheGetterKey &key, size_t &cost, const IECore::Canceller *canceller ) -> ConstDataPtr {
 					cost = 1;
-					if( openvdb::GridBase::ConstPtr g = grid( *key.objectPlug, key.gridName ) )
+					if( openvdb::GridBase::ConstPtr g = grid( *key.objectPlug, key.fieldName ) )
 					{
 						// The OpenVDB function called by our PropertyGetters typically
 						// use TBB tasks. Isolate them so they don't go stealing unrelated
@@ -204,22 +205,22 @@ struct GridPropertyCache : public IECorePreview::LRUCache<MurmurHash, ConstDataP
 
 };
 
-DataPtr gridActiveVoxels( const ObjectPlug &objectPlug, const std::string &gridName )
+DataPtr fieldActiveVoxels( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	static GridPropertyCache g_cache(
+	static FieldPropertyCache g_cache(
 		[] ( const openvdb::GridBase *grid ) {
 			return new Int64Data( grid->activeVoxelCount() );
 		}
 	);
 
-	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, gridName } ) );
+	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, fieldName } ) );
 }
 
-DataPtr gridVoxelBound( const ObjectPlug &objectPlug, const std::string &gridName )
+DataPtr fieldVoxelBound( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	static GridPropertyCache g_cache(
+	static FieldPropertyCache g_cache(
 		[] ( const openvdb::GridBase *grid ) {
 			const auto box = grid->evalActiveVoxelBoundingBox();
 			return new Box3iData(
@@ -231,25 +232,25 @@ DataPtr gridVoxelBound( const ObjectPlug &objectPlug, const std::string &gridNam
 		}
 	);
 
-	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, gridName } ) );
+	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, fieldName } ) );
 }
 
-DataPtr gridMemoryUsage( const ObjectPlug &objectPlug, const std::string &gridName )
+DataPtr fieldMemoryUsage( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	static GridPropertyCache g_cache(
+	static FieldPropertyCache g_cache(
 		[] ( const openvdb::GridBase *grid ) {
 			return new UInt64Data( grid->memUsage() );
 		}
 	);
 
-	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, gridName } ) );
+	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, fieldName } ) );
 }
 
-DataPtr gridMinMaxValue( const ObjectPlug &objectPlug, const std::string &gridName )
+DataPtr fieldMinMaxValue( const ObjectPlug &objectPlug, const std::string &fieldName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
-	static GridPropertyCache g_cache(
+	static FieldPropertyCache g_cache(
 
 		[] ( const openvdb::GridBase *grid ) {
 
@@ -279,7 +280,7 @@ DataPtr gridMinMaxValue( const ObjectPlug &objectPlug, const std::string &gridNa
 
 	);
 
-	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, gridName } ) );
+	return boost::const_pointer_cast<Data>( g_cache.get( { &objectPlug, fieldName } ) );
 }
 
 } // namespace
@@ -287,12 +288,12 @@ DataPtr gridMinMaxValue( const ObjectPlug &objectPlug, const std::string &gridNa
 BOOST_PYTHON_MODULE( _GafferVDBUI )
 {
 
-	def( "_gridValueType", &gridValueType, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridActiveVoxels", &gridActiveVoxels, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridVoxelBound", &gridVoxelBound, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridMemoryUsage", &gridMemoryUsage, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridMinMaxValue", &gridMinMaxValue, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridMetadataNames", &gridMetadataNames, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ) ) );
-	def( "_gridMetadata", &gridMetadata, ( boost::python::arg( "objectPlug" ), boost::python::arg( "gridName" ), boost::python::arg( "metadataName" ) ) );
+	def( "_fieldValueType", &fieldValueType, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldActiveVoxels", &fieldActiveVoxels, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldVoxelBound", &fieldVoxelBound, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldMemoryUsage", &fieldMemoryUsage, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldMinMaxValue", &fieldMinMaxValue, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldMetadataNames", &fieldMetadataNames, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ) ) );
+	def( "_fieldMetadata", &fieldMetadata, ( boost::python::arg( "objectPlug" ), boost::python::arg( "fieldName" ), boost::python::arg( "metadataName" ) ) );
 
 }
