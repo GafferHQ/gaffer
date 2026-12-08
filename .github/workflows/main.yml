@@ -254,6 +254,11 @@ jobs:
         echo "::remove-matcher owner=unittest::"
       env:
         GAFFER_BUILD_VARIANT: ${{ matrix.name }}
+        # OFX test plugins ship inside the dependencies archive
+        # (`OfxMiscPlugins` project). They are absent on platforms without
+        # OFX support, so the scan finds nothing; `GafferOFXTest` is not
+        # discovered there either.
+        OFX_PLUGIN_PATH: ${{ env.GAFFER_BUILD_DIR }}/ofxPlugins
 
     - name: Build and test Arnold extension
       run: |
