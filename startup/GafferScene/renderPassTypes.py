@@ -156,7 +156,7 @@ def __renderPassShaderAssignment( usage ):
 
 def __catcherAndCasterFilter() :
 
-	processor = Gaffer.SubGraph()
+	processor = Gaffer.Node()
 
 	processor["in"] = GafferScene.ScenePlug()
 
