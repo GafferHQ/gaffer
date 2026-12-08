@@ -62,8 +62,13 @@ class PromotePointInstancesTest( GafferSceneTest.SceneTestCase ) :
 			self["planeFilter"] = GafferScene.PathFilter()
 			self["planeFilter"]["paths"].setValue( IECore.StringVectorData( [ "/plane" ] ) )
 
+			self["resample"] = GafferScene.ResamplePrimitiveVariables()
+			self["resample"]["in"].setInput( self["plane"]["out"] )
+			self["resample"]["filter"].setInput( self["planeFilter"]["out"] )
+			self["resample"]["names"].setValue( "uv" )
+
 			self["instancer"] = GafferScene.PointInstancer()
-			self["instancer"]["in"].setInput( self["plane"]["out"] )
+			self["instancer"]["in"].setInput( self["resample"]["out"] )
 			self["instancer"]["prototypes"].setInput( self["prototypes"]["out"] )
 			self["instancer"]["filter"].setInput( self["planeFilter"]["out"] )
 			self["instancer"]["prototypesList"].setValue( IECore.StringVectorData( [ "/group/sphere", "/group/cube" ] ) )
@@ -127,7 +132,7 @@ class PromotePointInstancesTest( GafferSceneTest.SceneTestCase ) :
 
 		network = self.TestNetwork()
 		N = network["out"].object( "/plane" )["N"].data
-		uv = network["out"].object( "/plane" )["uv"]
+		uv = network["out"].object( "/plane" )["uv"].data
 
 		for id in range( 0, 4 ) :
 
@@ -137,7 +142,7 @@ class PromotePointInstancesTest( GafferSceneTest.SceneTestCase ) :
 				network["out"].attributes( f"/promotedInstances/{id}" ),
 				IECore.CompoundObject( {
 					"N" : IECore.V3fData( N[id], IECore.GeometricData.Interpretation.Normal ),
-					"uv" : IECore.V2fData( uv.data[uv.indices[id]], IECore.GeometricData.Interpretation.UV ),
+					"uv" : IECore.V2fData( uv[id], IECore.GeometricData.Interpretation.UV ),
 				} )
 			)
 
