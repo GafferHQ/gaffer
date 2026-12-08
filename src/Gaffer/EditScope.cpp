@@ -55,8 +55,11 @@ namespace
 using ProcessorMap = std::unordered_map<std::string, EditScope::ProcessorCreator>;
 ProcessorMap &processorMap()
 {
-	static ProcessorMap g_m;
-	return g_m;
+	// Deliberately "leaking" map as it may contain Python creators that
+	// cannot be destroyed during shutdown (because Python has already
+	// been shut down).
+	static ProcessorMap *g_m = new ProcessorMap;
+	return *g_m;
 }
 
 std::vector<std::string> &processorNames()

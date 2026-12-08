@@ -144,6 +144,9 @@ Fixes
 
 - Viewer : Fixed bounding boxes enabled by the `gl:primitive:bound` attribute.
 - PointInstancer : Fixed handling of Varying and FaceVarying primitive variables. These are now accepted anywhere a Vertex variable is.
+- PointInstancer node : Fixed inclusion of incorrectly ordered FaceVarying primitive variables when converting meshes to PointInstancers. FaceVarying primitive variables on a mesh must be resampled to Vertex/Varying to be included on PointInstancer.
+- CollectImages : Fixed bug preventing update of the output view names when the input views changed.
+- EditScope : Fixed shutdown crashes caused by processors registered from Python via `registerProcessor()`.
 
 Build
 -----

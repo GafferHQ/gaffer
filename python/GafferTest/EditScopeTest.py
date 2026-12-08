@@ -34,6 +34,8 @@
 #
 ##########################################################################
 
+import subprocess
+
 import Gaffer
 import GafferTest
 
@@ -186,3 +188,10 @@ class EditScopeTest( GafferTest.TestCase ) :
 		self.assertEqual( p2["variables"][0]["name"].getValue(), p["variables"][0]["name"].getValue() )
 		self.assertEqual( p2["variables"][0]["value"].getValue(), p["variables"][0]["value"].getValue() )
 		self.assertEqual( s2["e"]["out"].getValue(), s["e"]["out"].getValue() )
+
+	def testLambdaProcessorRegistrationShutdownCrash( self ) :
+
+		subprocess.check_call( [
+			Gaffer.executablePath(), "env", "python", "-c",
+			"""import Gaffer; Gaffer.EditScope.registerProcessor( "ShutdownCrashTest", lambda : Gaffer.TimeWarp() )"""
+		] )

@@ -41,6 +41,7 @@
 
 #include "Gaffer/StringPlug.h"
 
+#include "IECoreScene/MeshPrimitive.h"
 #include "IECoreScene/PointInstancer.h"
 
 #include "IECore/DataAlgo.h"
@@ -849,11 +850,21 @@ IECore::ConstObjectPtr PointInstancerCore::computeOutPoints() const
 		primitive->variableSize( IECoreScene::PrimitiveVariable::Vertex )
 	);
 
+	const bool isMesh = runTimeCast<const IECoreScene::MeshPrimitive>( primitive );
+
 	for( const auto &[name, primitiveVariable ] : primitive->variables )
 	{
 		if( primitiveVariable.interpolation == IECoreScene::PrimitiveVariable::Constant )
 		{
 			result->variables[name] = primitiveVariable;
+		}
+		else if( isMesh && primitiveVariable.interpolation == IECoreScene::PrimitiveVariable::FaceVarying )
+		{
+			// We want to be fairly permissive of accepting any primvars that even vaguely match, so we
+			// usually accept anything that has the right length even if the interpolation is weird, but
+			// one case we definitely shouldn't accept is FaceVarying primvars on meshes ( even if the
+			// point counts match, the order is almost certainly wrong since the order vertices are
+			// referenced by the faces is different than the default vertex order ).
 		}
 		else if( primitive->variableSize( primitiveVariable.interpolation ) == result->getNumPoints() )
 		{
