@@ -351,6 +351,18 @@ class PointInstancerTest( GafferSceneTest.SceneTestCase ) :
 
 		self.assertEqual(
 			set( instancer["out"].object( "/plane" ).keys() ),
+			{ "P", "prototypeRoots", "prototypeIndex", "N" },
+		)
+
+		# If we actually want two primvars to test with, we need to resample the uvs
+		resample = GafferScene.ResamplePrimitiveVariables()
+		resample["in"].setInput( plane["out"] )
+		resample["filter"].setInput( planeFilter["out"] )
+		resample["names"].setValue( "uv" )
+		instancer["in"].setInput( resample["out"] )
+
+		self.assertEqual(
+			set( instancer["out"].object( "/plane" ).keys() ),
 			{ "P", "prototypeRoots", "prototypeIndex", "uv", "N" },
 		)
 
