@@ -43,9 +43,9 @@
 #include "Gaffer/Node.h"
 #include "Gaffer/Plug.h"
 #include "Gaffer/PlugAlgo.h"
-#include "Gaffer/Reference.h"
 #include "Gaffer/ScriptNode.h"
 #include "Gaffer/Spreadsheet.h"
+#include "Gaffer/SubGraph.h"
 
 #include "IECore/SimpleTypedData.h"
 
@@ -178,9 +178,9 @@ bool isReferenced( const Gaffer::Node *node )
 	}
 
 	// This is the true test of referencing.
-	if( node->ancestor<Gaffer::Reference>() )
+	if( auto subGraph = node->ancestor<Gaffer::SubGraph>() )
 	{
-		return true;
+		return subGraph->isReference();
 	}
 
 	return false;
