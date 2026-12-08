@@ -59,6 +59,47 @@ namespace
 // Box
 // ===
 
+class BoxWrapper : public DependencyNodeWrapper<Box>
+{
+
+	public :
+
+		BoxWrapper( PyObject *self, const std::string &name )
+			:	DependencyNodeWrapper<Box>( self, name )
+		{
+		}
+
+		bool childIsReferenceableAccessor( const GraphComponent &child )
+		{
+			return Box::childIsReferenceable( &child );
+		}
+
+	protected :
+
+		bool childIsReferenceable( const GraphComponent *child ) const override
+		{
+			if( this->isSubclassed() )
+			{
+				IECorePython::ScopedGILLock gilLock;
+				try
+				{
+					object f = this->methodOverride( "_childIsReferenceable" );
+					if( f )
+					{
+						object r = f( GraphComponentPtr( const_cast<GraphComponent *>( child ) ) );
+						return extract<bool>( r );
+					}
+				}
+				catch( const boost::python::error_already_set & )
+				{
+					IECorePython::ExceptionAlgo::translatePythonException();
+				}
+			}
+			return Box::childIsReferenceable( child );
+		}
+
+};
+
 void loadReferenceWrapper( Box &box, const std::filesystem::path &fileName )
 {
 	IECorePython::ScopedGILRelease gilRelease;
@@ -88,9 +129,9 @@ class BoxSerialiser : public NodeSerialiser
 		if( child->isInstanceOf( Node::staticTypeId() ) )
 		{
 			const Box *box = static_cast<const Box *>( child->parent() );
-			if( !box->isReference() )
+			if( box->isReferenceable( child ) )
 			{
-				return true;
+				return !box->isReference() || box == serialisation.parent();
 			}
 		}
 		return NodeSerialiser::childNeedsSerialisation( child, serialisation );
@@ -99,19 +140,9 @@ class BoxSerialiser : public NodeSerialiser
 	bool childNeedsConstruction( const Gaffer::GraphComponent *child, const Serialisation &serialisation ) const override
 	{
 		const Box *box = static_cast<const Box *>( child->parent() );
-		if( child->isInstanceOf( Node::staticTypeId() ) )
+		if( box->isReferenceable( child ) )
 		{
-			if( !box->isReference() )
-			{
-				return true;
-			}
-		}
-		else if( auto plug = IECore::runTimeCast<const Plug>( child ) )
-		{
-			if( box->isReferenceable( plug ) )
-			{
-				return !box->isReference();
-			}
+			return !box->isReference() || box == serialisation.parent();
 		}
 		return NodeSerialiser::childNeedsConstruction( child, serialisation );
 	}
@@ -352,8 +383,6 @@ void GafferModule::bindSubGraph()
 	using SubGraphWrapper = DependencyNodeWrapper<SubGraph>;
 	DependencyNodeClass<SubGraph, SubGraphWrapper>();
 
-	using BoxWrapper = DependencyNodeWrapper<Box>;
-
 	DependencyNodeClass<Box, BoxWrapper>()
 		.def( "create", &createWrapper )
 		.def( "instanceCreatedSignal", &Box::instanceCreatedSignal, return_value_policy<reference_existing_object>() )
@@ -367,6 +396,7 @@ void GafferModule::bindSubGraph()
 		.def( "isChildEdit", &Box::isChildEdit )
 		.def( "exportForReference", &Box::exportForReference )
 		.staticmethod( "create" )
+		.def( "_childIsReferenceable", &BoxWrapper::childIsReferenceableAccessor )
 	;
 
 	SignalClass<Box::BoxSignal, DefaultSignalCaller<Box::BoxSignal>, BoxSlotCaller >( "BoxSignal" );

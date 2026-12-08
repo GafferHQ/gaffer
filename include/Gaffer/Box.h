@@ -127,6 +127,11 @@ class GAFFER_API Box : public SubGraph
 
 		void constructionFinished() override;
 
+		/// May be overridden to identify children that should not be included
+		/// by `exportReference()`, and should not be removed by `loadReference()`.
+		/// Typically these will be created in the constructor.
+		virtual bool childIsReferenceable( const GraphComponent *child ) const;
+
 	private :
 
 		void loadReferenceInternal( const std::filesystem::path &fileName );

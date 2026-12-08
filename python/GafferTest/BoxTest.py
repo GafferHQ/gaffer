@@ -2794,3 +2794,118 @@ class BoxTest( GafferTest.TestCase ) :
 			[ x[0] for x in cs ],
 			[ box, reference, derived ]
 		)
+
+	# Legacy subclasses could use the `Dynamic` flag to control
+	# serialisation of plugs added in the constructor.
+
+	class LegacySubclass( Gaffer.Box ) :
+
+		def __init__( self, name = "LegacySubclass" ) :
+
+			Gaffer.Box.__init__( self, name )
+
+			self["nonDynamicPlug"] = Gaffer.IntPlug()
+
+	IECore.registerRunTimeTyped( LegacySubclass )
+
+	def testLegacySubclass( self ) :
+
+		# Make a LegacySubclass and add a mix of
+		# referenceable and non-referenceable plugs.
+
+		script = Gaffer.ScriptNode()
+		script["box"] = self.LegacySubclass()
+		script["box"]["nonDynamicPlug"].setValue( 10 )
+		script["box"]["plugForReferencing"] = Gaffer.StringPlug( defaultValue = "default", flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+		script["box"]["nodeForReferencing"] = GafferTest.AddNode()
+		script["box"]["nodeForReferencing"]["op1"].setValue( 10 )
+		script["box"]["__uiPosition"] = Gaffer.V2fPlug( defaultValue = imath.V2f( 2 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+		script["box"]["user"]["userPlug"] = Gaffer.StringPlug( defaultValue = "default", flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+		script["box"]["plugForReferencing"].setValue( "nonDefault" )
+		script["box"]["user"]["userPlug"].setValue( "nonDefault" )
+
+		# Make sure we can serialise and reload it.
+
+		script2 = Gaffer.ScriptNode()
+		script2.execute( script.serialise() )
+		self.assertEqual( script2["box"].keys(), script["box"].keys() )
+		self.assertEqual( script2["box"]["nonDynamicPlug"].getValue(), 10 )
+		self.assertEqual( script2["box"]["plugForReferencing"].getValue(), "nonDefault" )
+		self.assertEqual( script2["box"]["nodeForReferencing"]["op1"].getValue(), 10 )
+		self.assertEqual( script2["box"]["__uiPosition"].getValue(), imath.V2f( 2 ) )
+		self.assertEqual( script2["box"]["user"]["userPlug"].getValue(), "nonDefault" )
+
+		# And export and reference it.
+
+		path = self.temporaryDirectory() / "test.grf"
+		script["box"].exportReference( path )
+		self.assertNotIn( "nonDynamicPlug", path.read_text() )
+		self.assertNotIn( "__uiPosition", path.read_text() )
+		self.assertNotIn( "userPlug", path.read_text() )
+
+		script["reference"] = self.LegacySubclass()
+		script["reference"].loadReference( path )
+		self.assertEqual( script["reference"]["nonDynamicPlug"].getValue(), 0 )
+		self.assertEqual( script["reference"]["plugForReferencing"].getValue(), "default" )
+		self.assertEqual( script["reference"]["nodeForReferencing"]["op1"].getValue(), 10 )
+		self.assertNotIn( "__uiPosition", script["reference"] )
+		self.assertNotIn( "userPlug", script["reference"]["user"] )
+
+	# New subclasses should control the serialisation/referenceability
+	# of plugs and nodes by overriding `_childIsReferenceable()`
+
+	class NewSubclass( Gaffer.Box ) :
+
+		def __init__( self, name = "NewSubclass" ) :
+
+			Gaffer.Box.__init__( self, name )
+
+			self["nonReferenceablePlug"] = Gaffer.IntPlug()
+			self["nonReferenceableNode"] = Gaffer.Node()
+
+		def _childIsReferenceable( self, child ) :
+
+			return child not in ( self["nonReferenceablePlug"], self["nonReferenceableNode"] )
+
+	IECore.registerRunTimeTyped( NewSubclass )
+
+	def testNewSubclass( self ) :
+
+		# Make a NewSubclass and add a mix of
+		# referenceable and non-referenceable plugs.
+
+		script = Gaffer.ScriptNode()
+		script["box"] = self.NewSubclass()
+		script["box"]["nonReferenceablePlug"].setValue( 10 )
+		script["box"]["plugForReferencing"] = Gaffer.StringPlug( defaultValue = "default" )
+		script["box"]["nodeForReferencing"] = GafferTest.AddNode()
+		script["box"]["nodeForReferencing"]["op1"].setValue( 10 )
+		script["box"]["__uiPosition"] = Gaffer.V2fPlug( defaultValue = imath.V2f( 2 ), flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+		script["box"]["user"]["userPlug"] = Gaffer.StringPlug( defaultValue = "default", flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+		script["box"]["plugForReferencing"].setValue( "nonDefault" )
+		script["box"]["user"]["userPlug"].setValue( "nonDefault" )
+
+		script2 = Gaffer.ScriptNode()
+		script2.execute( script.serialise() )
+		self.assertEqual( script2["box"].keys(), script["box"].keys() )
+		self.assertEqual( script2["box"]["nonReferenceablePlug"].getValue(), 10 )
+		self.assertEqual( script2["box"]["plugForReferencing"].getValue(), "nonDefault" )
+		self.assertEqual( script2["box"]["nodeForReferencing"]["op1"].getValue(), 10 )
+		self.assertEqual( script2["box"]["__uiPosition"].getValue(), imath.V2f( 2 ) )
+		self.assertEqual( script2["box"]["user"]["userPlug"].getValue(), "nonDefault" )
+
+		# And export and reference it.
+
+		path = self.temporaryDirectory() / "test.grf"
+		script["box"].exportReference( path )
+		self.assertNotIn( "nonReferenceablePlug", path.read_text() )
+		self.assertNotIn( "nonReferenceableNode", path.read_text() )
+		self.assertNotIn( "userPlug", path.read_text() )
+
+		script["reference"] = self.NewSubclass()
+		script["reference"].loadReference( path )
+		self.assertEqual( script["reference"]["nonReferenceablePlug"].getValue(), 0 )
+		self.assertEqual( script["reference"]["plugForReferencing"].getValue(), "default" )
+		self.assertEqual( script["reference"]["nodeForReferencing"]["op1"].getValue(), 10 )
+		self.assertNotIn( "__uiPosition", script["reference"] )
+		self.assertNotIn( "userPlug", script["reference"]["user"] )
