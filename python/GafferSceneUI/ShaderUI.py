@@ -312,6 +312,8 @@ def __nodeName( shaderName ) :
 
 	nodeName = os.path.split( shaderName )[-1]
 	nodeName = nodeName.translate( str.maketrans( ".-", "__" ) )
+	if nodeName.startswith( "gfr" ):
+		nodeName = nodeName[3:]
 
 	return nodeName
 
@@ -373,8 +375,11 @@ def __shaderSubMenu( searchPaths, extensions, nodeCreator, matchExpression, sear
 			shadersAndMenuPaths.append( ( shader, "/Other/" + shader ) )
 
 	result = IECore.MenuDefinition()
-	for shader, menuPath in shadersAndMenuPaths :
-		menuPath = "/".join( [ IECore.CamelCase.toSpaced( x ) for x in menuPath.split( "/" ) ] )
+	for shader, rawMenuPath in shadersAndMenuPaths :
+		menuTokens = rawMenuPath.split( "/" )
+		if menuTokens[-1].startswith( "gfr" ):
+			menuTokens[-1] = menuTokens[-1][3:]
+		menuPath = "/".join( [ IECore.CamelCase.toSpaced( x ) for x in menuTokens ] )
 		result.append(
 			menuPath,
 			{
