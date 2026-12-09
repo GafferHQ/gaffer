@@ -1,7 +1,10 @@
 1.7.x.x (relative to 1.7.8.1)
 =======
 
+Fixes
+-----
 
+PointInstancer : Made more compatible with ContextTracker. This fixes an issue where the prototypes plug would incorrectly appear inactive.
 
 1.7.8.1 (relative to 1.7.8.0)
 =======
