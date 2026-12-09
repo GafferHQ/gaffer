@@ -60,10 +60,16 @@ class GAFFER_API Box : public SubGraph
 
 		GAFFER_NODE_DECLARE_TYPE( Gaffer::Box, BoxTypeId, SubGraph );
 
+		/// Creation
+		/// --------
+
 		/// Creates a Box by containing a set of child nodes which
 		/// were previously held by a different parent.
 		/// \undoable
 		static BoxPtr create( Node *parent, const Set *childNodes );
+
+		using BoxSignal = Gaffer::Signals::Signal<void ( Box * )>;
+		static BoxSignal &instanceCreatedSignal();
 
 		/// Referencing
 		/// -----------
@@ -88,10 +94,9 @@ class GAFFER_API Box : public SubGraph
 		/// empty path.
 		const std::filesystem::path &referenceFileName() const;
 
-		using ReferenceChangedSignal = Signals::Signal<void ( Box * )>;
 		/// Emitted when `referenceFileName()` changes, or when a reference
 		/// is reloaded.
-		ReferenceChangedSignal &referenceChangedSignal();
+		BoxSignal &referenceChangedSignal();
 
 		/// Returns true if `exportReference()` will include the `descendant` in
 		/// the serialised `.grf` file, and false if it will instead be
@@ -118,16 +123,22 @@ class GAFFER_API Box : public SubGraph
 		/// \deprecated Use `exportReference()` instead.
 		void exportForReference( const std::filesystem::path &fileName ) const;
 
+	protected :
+
+		void constructionFinished() override;
+
 	private :
 
 		void loadReferenceInternal( const std::filesystem::path &fileName );
 
-		ReferenceChangedSignal m_referenceChangedSignal;
+		BoxSignal m_referenceChangedSignal;
 
 		class PlugEdits;
 		struct ReferenceState;
 		// Initialised lazily, when we first load a reference.
 		std::unique_ptr<ReferenceState> m_referenceState;
+
+		friend class IECorePython::RefCountedAccessor;
 
 };
 

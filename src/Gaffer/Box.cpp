@@ -650,6 +650,12 @@ BoxPtr Box::create( Node *parent, const Set *childNodes )
 	return result;
 }
 
+Box::BoxSignal &Box::instanceCreatedSignal()
+{
+	static BoxSignal g_signal;
+	return g_signal;
+}
+
 void Box::exportReference( const std::filesystem::path &fileName ) const
 {
 	const ScriptNode *script = scriptNode();
@@ -840,7 +846,7 @@ const std::filesystem::path &Box::referenceFileName() const
 	return m_referenceState ? m_referenceState->fileName : g_emptyPath;
 }
 
-Box::ReferenceChangedSignal &Box::referenceChangedSignal()
+Box::BoxSignal &Box::referenceChangedSignal()
 {
 	return m_referenceChangedSignal;
 }
@@ -896,4 +902,10 @@ bool Box::isChildEdit( const Plug *plug ) const
 void Box::exportForReference( const std::filesystem::path &fileName ) const
 {
 	exportReference( fileName );
+}
+
+void Box::constructionFinished()
+{
+	SubGraph::constructionFinished();
+	instanceCreatedSignal()( this );
 }

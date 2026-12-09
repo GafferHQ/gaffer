@@ -64,6 +64,7 @@ API
 - GraphComponent : Improved exception message when `removeChild()` is called with a GraphComponent that is not a child.
 - Metadata : `compatibility:childAlias` metadata can now refer to descendants, to account for children moving to a container within the original parent.
 - Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
+- Box : Added `instanceCreatedSignal()`, emitted every time a Box is created.
 
 Breaking Changes
 ----------------
