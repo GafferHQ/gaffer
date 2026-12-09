@@ -36,6 +36,7 @@ Improvements
 - Viewer : Added a search field to the channels menu.
 - RampPlug : Added ability to load `.gfr` files saved from Gaffer 1.8.
 - Arnold : Enabled automatic instancing when `ai:polymesh:subdiv_iterations` is zero, even when the other subdivision attributes imply view-dependence.
+- Viewer : PointInstancers are now drawn expanded when using the OpenGL renderer.
 
 Fixes
 -----
