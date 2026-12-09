@@ -54,6 +54,7 @@ Fixes
   - Fixed bug that misattributed shader parameter edits to ShaderTweaks nodes when the `shader` plug didn't match the inspected attribute.
 - LightTool : Fixed messaging for parameters which were not editable, for example because they originated in a SceneReader.
 - PlugLayout : Fixed failure to update custom widgets when `activator` or `visibilityActivator` metadata registrations changed.
+- USDMeshLight : Fixed Arnold, 3Delight and Cycles not applying the color temperature tint to the surface emission color or light input shader.
 
 API
 ---
@@ -95,7 +96,11 @@ Breaking Changes
 - MeshSegments : Changed behaviour when setting `connectivity` to "". Previously, this used vertex topology, now it passes through the input unchanged. This aligns better with other geometry processing nodes.
 - EditScopeAlgo : Removed `acquireSetEdits()` function.
 - RampPlug : Moved point plugs to a `points` child container. Old `.gfr` files are converted automatically on load.
+<<<<<<< HEAD
 - SceneAlgo : Made `context` member of `History` objects const. The Python binding of the `context` property now returns a copy. Use `getContext( _copy = False )` if you need access to the stored context and are confident you're not modifying anything.
+=======
+- USDMeshLight : Lights with `enableColorTemperature` enabled will now tint the resulting light color with the color temperature.
+>>>>>>> 364658ddd (Arnold : Tint USDMeshLight color with temperature)
 
 Build
 -----
