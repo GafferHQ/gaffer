@@ -482,8 +482,9 @@ class WidgetTest( GafferUITest.TestCase ) :
 
 				GafferUI.Widget.__init__( self, GafferUI.TextWidget(), **kw )
 
-			def _postConstructor( self ) :
+			def _constructionFinished( self ) :
 
+				GafferUI.Widget._constructionFinished( self )
 				assert( self.derivedConstructed )
 				self.postConstructed = True
 

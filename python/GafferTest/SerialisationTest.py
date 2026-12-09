@@ -160,6 +160,9 @@ class SerialisationTest( GafferTest.TestCase ) :
 
 	def testModulePath( self ) :
 
+		self.assertEqual( Gaffer.Serialisation.modulePath( 5 ), "" )
+		self.assertEqual( Gaffer.Serialisation.modulePath( int ), "" )
+
 		self.assertEqual( Gaffer.Serialisation.modulePath( Gaffer.Node() ), "Gaffer" )
 		self.assertEqual( Gaffer.Serialisation.modulePath( Gaffer.Node ), "Gaffer" )
 

@@ -234,7 +234,9 @@ class Editor( GafferUI.Widget ) :
 		setattr( cls, "__instanceCreatedSignal", s )
 		return s
 
-	def _postConstructor( self ) :
+	def _constructionFinished( self ) :
+
+		GafferUI.Widget._constructionFinished( self )
 
 		cls = self.__class__
 		while hasattr( cls, "instanceCreatedSignal" ) :

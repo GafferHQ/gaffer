@@ -232,3 +232,9 @@ void NodeGadget::updateFromContextTracker( const ContextTracker *contextTracker 
 		dirty( DirtyType::Render );
 	}
 }
+
+void NodeGadget::constructionFinished()
+{
+	Gadget::constructionFinished();
+	instanceCreatedSignal()( this );
+}

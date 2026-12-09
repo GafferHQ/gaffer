@@ -130,6 +130,12 @@ PathColumn::PathColumnSignal &PathColumn::instanceCreatedSignal()
 	return g_instanceCreatedSignal;
 }
 
+void PathColumn::constructionFinished()
+{
+	RefCounted::constructionFinished();
+	instanceCreatedSignal()( this );
+}
+
 //////////////////////////////////////////////////////////////////////////
 // StandardPathColumn
 //////////////////////////////////////////////////////////////////////////

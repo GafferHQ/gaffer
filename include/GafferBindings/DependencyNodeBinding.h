@@ -64,26 +64,8 @@ class DependencyNodeClass : public NodeClass<T, TWrapper>
 
 };
 
-class GAFFERBINDINGS_API DependencyNodeWrapperBase
-{
-
-	protected :
-
-		DependencyNodeWrapperBase() : m_initialised( false ) {};
-		// Returns `true` once the Python `__init__()` method has
-		// completed.
-		bool initialised() const { return m_initialised; };
-
-	private :
-
-		// Friendship with the metaclass so it can set `m_initialised` for us.
-		friend PyObject *dependencyNodeMetaclassCall( PyObject *self, PyObject *args, PyObject *kw );
-		bool m_initialised;
-
-};
-
 template<typename WrappedType>
-class DependencyNodeWrapper : public NodeWrapper<WrappedType>, public DependencyNodeWrapperBase
+class DependencyNodeWrapper : public NodeWrapper<WrappedType>
 {
 	public :
 
@@ -95,7 +77,7 @@ class DependencyNodeWrapper : public NodeWrapper<WrappedType>, public Dependency
 
 		void affects( const Gaffer::Plug *input, Gaffer::DependencyNode::AffectedPlugsContainer &outputs ) const override
 		{
-			if( this->isSubclassed() && this->initialised() )
+			if( this->isSubclassed() && m_pythonConstructionIsFinished )
 			{
 				IECorePython::ScopedGILLock gilLock;
 				try
@@ -178,6 +160,18 @@ class DependencyNodeWrapper : public NodeWrapper<WrappedType>, public Dependency
 			// Better to make an ugly cast than repeat the implementation of the non-const version.
 			return const_cast<DependencyNodeWrapper *>( this )->correspondingInput( output );
 		}
+
+	protected :
+
+		void pythonConstructionFinished() override
+		{
+			NodeWrapper<WrappedType>::pythonConstructionFinished();
+			m_pythonConstructionIsFinished = true;
+		}
+
+	private :
+
+		bool m_pythonConstructionIsFinished = false;
 
 };
 

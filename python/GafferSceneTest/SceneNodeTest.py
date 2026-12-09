@@ -492,6 +492,11 @@ class SceneNodeTest( GafferSceneTest.SceneTestCase ) :
 		assertExpectedScene( script2["dot"]["out"] )
 		self.assertEqual( script2["expression"].getExpression(), script["expression"].getExpression() )
 
+	def testSerialisationModulePath( self ) :
+
+		Gaffer.Serialisation.modulePath( Gaffer.DependencyNode )
+		self.assertEqual( Gaffer.Serialisation.modulePath( GafferScene.SceneNode ), "GafferScene" )
+
 	def setUp( self ) :
 
 		GafferSceneTest.SceneTestCase.setUp( self )

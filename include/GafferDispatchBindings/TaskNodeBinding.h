@@ -72,7 +72,7 @@ class TaskNodeWrapper : public GafferBindings::DependencyNodeWrapper<WrappedType
 
 		bool affectsTask( const Gaffer::Plug *input ) const override
 		{
-			if( this->isSubclassed() && this->initialised() )
+			if( this->isSubclassed() && m_pythonConstructionIsFinished )
 			{
 				IECorePython::ScopedGILLock gilLock;
 				try
@@ -236,6 +236,17 @@ class TaskNodeWrapper : public GafferBindings::DependencyNodeWrapper<WrappedType
 			return WrappedType::requiresSequenceExecution();
 		}
 
+	protected :
+
+		void pythonConstructionFinished() override
+		{
+			GafferBindings::DependencyNodeWrapper<WrappedType>::pythonConstructionFinished();
+			m_pythonConstructionIsFinished = true;
+		}
+
+	private :
+
+		bool m_pythonConstructionIsFinished = false;
 };
 
 } // namespace GafferDispatchBindings

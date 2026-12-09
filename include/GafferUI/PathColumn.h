@@ -197,6 +197,10 @@ class GAFFERUI_API PathColumn : public IECore::RefCounted, public Gaffer::Signal
 		/// they are created or where they are hosted.
 		static PathColumnSignal &instanceCreatedSignal();
 
+	protected :
+
+		void constructionFinished() override;
+
 	private :
 
 		PathColumnSignal m_changedSignal;
@@ -213,6 +217,9 @@ class GAFFERUI_API PathColumn : public IECore::RefCounted, public Gaffer::Signal
 		DragDropSignal m_dropSignal;
 
 		SizeMode m_sizeMode;
+
+		// Friendship for the Python bindings.
+		friend struct IECorePython::RefCountedAccessor;
 
 };
 
@@ -343,22 +350,5 @@ class MenuDefinition
 		virtual void append( const std::string &path, const MenuItem &item ) = 0;
 
 };
-
-/// Overload for the standard `intrusive_ptr_add_ref` defined in RefCounted.h.
-/// This allows us to emit `instanceCreatedSignal()` once the object is fully
-/// constructed and it is safe for slots (especially Python slots) to add
-/// additional references.
-///
-/// > Caution : This won't be called if you assign a new PathColumn to
-/// > RefCountedPtr rather than PathColumnPtr. Don't do that!
-inline void intrusive_ptr_add_ref( PathColumn *column )
-{
-	bool firstRef = column->refCount() == 0;
-	column->addRef();
-	if( firstRef )
-	{
-		PathColumn::instanceCreatedSignal()( column );
-	}
-}
 
 } // namespace GafferUI

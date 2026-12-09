@@ -54,6 +54,7 @@ Fixes
   - Fixed bug that misattributed shader parameter edits to ShaderTweaks nodes when the `shader` plug didn't match the inspected attribute.
 - LightTool : Fixed messaging for parameters which were not editable, for example because they originated in a SceneReader.
 - PlugLayout : Fixed failure to update custom widgets when `activator` or `visibilityActivator` metadata registrations changed.
+- Serialisation : Fixed `modulePath()` results when passing a type rather than an instance.
 
 API
 ---
@@ -62,6 +63,7 @@ API
 - GafferUI : Qt is now accessed directly via PySide6 rather than via Qt.py. Qt.py is still provided, but will be removed in a future release.
 - GraphComponent : Improved exception message when `removeChild()` is called with a GraphComponent that is not a child.
 - Metadata : `compatibility:childAlias` metadata can now refer to descendants, to account for children moving to a container within the original parent.
+- Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
 
 Breaking Changes
 ----------------
@@ -103,7 +105,7 @@ Build
 - C++ : Updated to C++20.
 - GCC : Updated to 14.2.1 for Linux builds.
 - Boost : Updated to version 1.88.0.
-- Cortex : Updated to version 10.8.0.0a1.
+- Cortex : Updated to version 10.8.0.0a2.
 - Expat : Updated to version 2.10.0.
 - Fmt : Updated to version 12.1.0.
 - FreeType : Updated to version 2.14.3.

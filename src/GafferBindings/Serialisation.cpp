@@ -118,22 +118,21 @@ bool keyedByIndex( const GraphComponent *parent )
 	;
 }
 
-std::string modulePathInternal( const boost::python::object &o )
+std::string modulePathInternal( const boost::python::object &typeObject )
 {
-	if( !PyObject_HasAttrString( o.ptr(), "__module__" ) )
+	if( !PyObject_HasAttrString( typeObject.ptr(), "__module__" ) )
 	{
 		return "";
 	}
-	std::string modulePath = extract<std::string>( o.attr( "__module__" ) );
-	std::string objectName;
-	if( PyType_Check( o.ptr() ) )
+	std::string modulePath = extract<std::string>( typeObject.attr( "__module__" ) );
+	if( modulePath == "builtins" )
 	{
-		objectName = extract<std::string>( o.attr( "__name__" ) );
+		// We don't bother returning "builtins", because most uses of `modulePath()`
+		// are to determine what imports are required.
+		return "";
 	}
-	else
-	{
-		objectName = extract<std::string>( o.attr( "__class__" ).attr( "__name__" ) );
-	}
+
+	std::string typeName = extract<std::string>( typeObject.attr( "__name__" ) );
 
 	using Tokenizer = boost::tokenizer<boost::char_separator<char> >;
 	std::string sanitisedModulePath;
@@ -148,7 +147,7 @@ std::string modulePathInternal( const boost::python::object &o )
 			continue;
 		}
 		Tokenizer::iterator next = tIt; next++;
-		if( next==tokens.end() && *tIt == objectName )
+		if( next==tokens.end() && *tIt == typeName )
 		{
 			// if the last module name is the same as the class name then assume this is just the file the
 			// class has been implemented in.
@@ -263,11 +262,12 @@ std::string Serialisation::modulePath( const boost::python::object &o )
 	// python objects, we know this thread must have the GIL, and therefore no
 	// other thread can access the cache concurrently.
 	static std::unordered_map<PyTypeObject *, std::string> g_cache;
-	auto inserted = g_cache.insert( { o.ptr()->ob_type, std::string() } );
+	PyTypeObject *type = PyType_Check( o.ptr() ) ? reinterpret_cast<PyTypeObject *>( o.ptr() ) : Py_TYPE( o.ptr() );
+	auto inserted = g_cache.insert( { type, std::string() } );
 	if( inserted.second )
 	{
-		Py_INCREF( o.ptr()->ob_type );
-		inserted.first->second = modulePathInternal( o );
+		Py_INCREF( type );
+		inserted.first->second = modulePathInternal( boost::python::object( boost::python::handle<>( boost::python::borrowed( type ) ) ) );
 	}
 	return inserted.first->second;
 }

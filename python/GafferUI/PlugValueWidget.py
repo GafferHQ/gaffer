@@ -73,7 +73,7 @@ class PlugValueWidget( GafferUI.Widget ) :
 			plugs = set( plugs )
 
 		# We don't want to call the update methods yet because the derived
-		# classes haven't constructed. We'll do that in `_postConstructor()`.
+		# classes haven't constructed. We'll do that in `_constructionFinished()`.
 		self.__setPlugsInternal( plugs, callUpdateMethods=False )
 
 		self.dragEnterSignal().connect( Gaffer.WeakMethod( self.__dragEnter ) )
@@ -276,7 +276,9 @@ class PlugValueWidget( GafferUI.Widget ) :
 
 		return plugValueWidget
 
-	def _postConstructor( self ) :
+	def _constructionFinished( self ) :
+
+		GafferUI.Widget._constructionFinished( self )
 
 		# Sanity check `_valuesForUpdate` override.
 		assert( isinstance( inspect.getattr_static( self, "_valuesForUpdate" ), staticmethod ) )
