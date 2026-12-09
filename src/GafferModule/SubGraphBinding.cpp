@@ -65,7 +65,7 @@ void loadReferenceWrapper( Box &box, const std::filesystem::path &fileName )
 	box.loadReference( fileName );
 }
 
-struct ReferenceChangedSlotCaller
+struct BoxSlotCaller
 {
 	void operator()( boost::python::object slot, BoxPtr box )
 	{
@@ -356,6 +356,8 @@ void GafferModule::bindSubGraph()
 
 	DependencyNodeClass<Box, BoxWrapper>()
 		.def( "create", &createWrapper )
+		.def( "instanceCreatedSignal", &Box::instanceCreatedSignal, return_value_policy<reference_existing_object>() )
+		.staticmethod( "instanceCreatedSignal" )
 		.def( "exportReference", &Box::exportReference )
 		.def( "loadReference", &loadReferenceWrapper )
 		.def( "isReference", &Box::isReference )
@@ -367,7 +369,7 @@ void GafferModule::bindSubGraph()
 		.staticmethod( "create" )
 	;
 
-	SignalClass<Box::ReferenceChangedSignal, DefaultSignalCaller<Box::ReferenceChangedSignal>, ReferenceChangedSlotCaller >( "ReferenceChangedSignal" );
+	SignalClass<Box::BoxSignal, DefaultSignalCaller<Box::BoxSignal>, BoxSlotCaller >( "BoxSignal" );
 
 	Serialisation::registerSerialiser( Box::staticTypeId(), new BoxSerialiser );
 

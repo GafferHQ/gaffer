@@ -311,22 +311,22 @@ class BoxTest( GafferTest.TestCase ) :
 		self.assertFalse( n1 in s.selection() )
 		self.assertEqual( len( s.selection() ), 1 )
 
+	class DerivedBox( Gaffer.Box ) :
+
+		def __init__( self, name = "DerivedBox" ) :
+
+			Gaffer.Box.__init__( self, name )
+
+	IECore.registerRunTimeTyped( DerivedBox )
+
 	def testDerivingInPython( self ) :
-
-		class DerivedBox( Gaffer.Box ) :
-
-			def __init__( self, name = "DerivedBox" ) :
-
-				Gaffer.Box.__init__( self, name )
-
-		IECore.registerRunTimeTyped( DerivedBox )
 
 		# check that the typeid can be seen from the C++ side.
 
-		b = DerivedBox()
+		b = self.DerivedBox()
 		b["c"] = Gaffer.Node()
 
-		a = b["c"].ancestor( DerivedBox )
+		a = b["c"].ancestor( self.DerivedBox )
 		self.assertTrue( a.isSame( b ) )
 
 		# check that adding the node to a script and getting
@@ -337,8 +337,8 @@ class BoxTest( GafferTest.TestCase ) :
 		s["b"] = b
 
 		self.assertTrue( s["b"] is b )
-		self.assertEqual( s["b"].typeId(), DerivedBox.staticTypeId() )
-		self.assertEqual( s["b"].typeName(), DerivedBox.staticTypeName() )
+		self.assertEqual( s["b"].typeId(), self.DerivedBox.staticTypeId() )
+		self.assertEqual( s["b"].typeName(), self.DerivedBox.staticTypeName() )
 
 	def testNesting( self ) :
 
@@ -2781,3 +2781,16 @@ class BoxTest( GafferTest.TestCase ) :
 
 		script.redo()
 		self.__assertGraphsMatch( script, postConditionScript )
+
+	def testInstanceCreatedSignal( self ) :
+
+		cs = GafferTest.CapturingSlot( Gaffer.Box.instanceCreatedSignal() )
+
+		box = Gaffer.Box()
+		reference = Gaffer.Reference()
+		derived = self.DerivedBox()
+
+		self.assertEqual(
+			[ x[0] for x in cs ],
+			[ box, reference, derived ]
+		)
