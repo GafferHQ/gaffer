@@ -59,6 +59,27 @@ namespace
 // Box
 // ===
 
+void loadReferenceWrapper( Box &box, const std::filesystem::path &fileName )
+{
+	IECorePython::ScopedGILRelease gilRelease;
+	box.loadReference( fileName );
+}
+
+struct ReferenceChangedSlotCaller
+{
+	void operator()( boost::python::object slot, BoxPtr box )
+	{
+		try
+		{
+			slot( box );
+		}
+		catch( const error_already_set & )
+		{
+			IECorePython::ExceptionAlgo::translatePythonException();
+		}
+	}
+};
+
 class BoxSerialiser : public NodeSerialiser
 {
 
@@ -314,10 +335,18 @@ void GafferModule::bindSubGraph()
 	using BoxWrapper = DependencyNodeWrapper<Box>;
 
 	DependencyNodeClass<Box, BoxWrapper>()
-		.def( "exportForReference", &Box::exportForReference )
 		.def( "create", &createWrapper )
+		.def( "exportReference", &Box::exportReference )
+		.def( "loadReference", &loadReferenceWrapper )
+		.def( "referenceFileName", &Box::referenceFileName, return_value_policy<copy_const_reference>() )
+		.def( "referenceChangedSignal", &Box::referenceChangedSignal, return_internal_reference<1>() )
+		.def( "hasMetadataEdit", &Box::hasMetadataEdit )
+		.def( "isChildEdit", &Box::isChildEdit )
+		.def( "exportForReference", &Box::exportForReference )
 		.staticmethod( "create" )
 	;
+
+	SignalClass<Box::ReferenceChangedSignal, DefaultSignalCaller<Box::ReferenceChangedSignal>, ReferenceChangedSlotCaller >( "ReferenceChangedSignal" );
 
 	Serialisation::registerSerialiser( Box::staticTypeId(), new BoxSerialiser );
 
@@ -343,8 +372,6 @@ void GafferModule::bindSubGraph()
 		.def( "load", &load )
 		.def( "fileName", &Reference::fileName, return_value_policy<copy_const_reference>() )
 		.def( "referenceLoadedSignal", &Reference::referenceLoadedSignal, return_internal_reference<1>() )
-		.def( "hasMetadataEdit", &Reference::hasMetadataEdit )
-		.def( "isChildEdit", &Reference::isChildEdit )
 	;
 
 	SignalClass<Reference::ReferenceLoadedSignal, DefaultSignalCaller<Reference::ReferenceLoadedSignal>, ReferenceLoadedSlotCaller >( "ReferenceLoadedSignal" );

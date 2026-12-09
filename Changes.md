@@ -98,6 +98,10 @@ Breaking Changes
 - EditScopeAlgo : Removed `acquireSetEdits()` function.
 - RampPlug : Moved point plugs to a `points` child container. Old `.gfr` files are converted automatically on load.
 - SceneAlgo : Made `context` member of `History` objects const. The Python binding of the `context` property now returns a copy. Use `getContext( _copy = False )` if you need access to the stored context and are confident you're not modifying anything.
+- Box :
+  - Boxes can now optionally load references. To check for reference nodes use `isinstance( node, Box ) and node.isReference()` instead of `isinstance( node, Reference )`.
+  - Deprecated `exportForReference()`. Use `exportReference()` instead.
+- Reference : Rederived from Box, and deprecated. Use Box instead.
 
 Build
 -----
