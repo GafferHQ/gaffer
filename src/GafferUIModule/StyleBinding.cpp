@@ -101,7 +101,7 @@ void GafferUIModule::bindStyle()
 
 			.def( "changedSignal", &Style::changedSignal, return_internal_reference<1>() )
 			.def( "getDefaultStyle", &Style::getDefaultStyle ).staticmethod( "getDefaultStyle" )
-			.def( "setDefaultStyle", &Style::getDefaultStyle ).staticmethod( "setDefaultStyle" )
+			.def( "setDefaultStyle", &Style::setDefaultStyle ).staticmethod( "setDefaultStyle" )
 
 		;
 
@@ -114,12 +114,17 @@ void GafferUIModule::bindStyle()
 		enum_<Style::TextType>( "TextType" )
 			.value( "LabelText", Style::LabelText )
 			.value( "BodyText", Style::BodyText )
+			.value( "HeadingText", Style::HeadingText )
+			.value( "LastText", Style::LastText )
 		;
 
 		enum_<Style::Axes>( "Axes" )
 			.value( "X", Style::X )
 			.value( "Y", Style::Y )
 			.value( "Z", Style::Z )
+			.value( "XY", Style::XY )
+			.value( "XZ", Style::XZ )
+			.value( "YZ", Style::YZ )
 			.value( "XYZ", Style::XYZ )
 		;
 
@@ -134,6 +139,8 @@ void GafferUIModule::bindStyle()
 			.def( "getColor", &StandardStyle::getColor, return_value_policy<copy_const_reference>() )
 			.def( "setFont", &StandardStyle::setFont )
 			.def( "getFont", &getFont )
+			.def( "setFontScale", &StandardStyle::setFontScale )
+			.def( "getFontScale", &StandardStyle::getFontScale )
 		;
 
 		enum_<StandardStyle::Color>( "Color" )
