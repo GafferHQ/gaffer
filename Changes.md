@@ -1,7 +1,10 @@
 1.7.x.x (relative to 1.7.8.1)
 =======
 
+Improvements
+------------
 
+- RenderMan : Added support for RenderMan 28.0.
 
 1.7.8.1 (relative to 1.7.8.0)
 =======
