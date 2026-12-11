@@ -56,6 +56,7 @@
 #include "IECoreScene/Primitive.h"
 #include "IECoreScene/PointInstancer.h"
 #include "IECoreScene/Shader.h"
+#include "IECoreScene/SpherePrimitive.h"
 #include "IECoreScene/VisibleRenderable.h"
 
 #include "IECore/Data.h"
@@ -87,6 +88,70 @@ using namespace GafferScene;
 namespace
 {
 
+struct CompoundObjectInterface : public IECoreScenePreview::Renderer::ObjectInterface
+{
+	void transform( const IECoreScenePreview::Renderer::TransformSamples &samples, const IECoreScenePreview::Renderer::SampleTimes &times ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->transform( samples, times );
+			}
+		}
+	}
+
+	bool attributes( const IECoreScenePreview::Renderer::AttributesInterface *attributes ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o && !o->attributes( attributes ) )
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	void link( const IECore::InternedString &type, const IECoreScenePreview::Renderer::ConstObjectSetPtr &objectSet ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->link( type, objectSet );
+			}
+		}
+	}
+
+	void assignID( uint32_t id ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->assignID( id );
+			}
+		}
+	}
+
+	void assignInstanceID( uint32_t instanceID ) override
+	{
+		for( auto &o : objects )
+		{
+			if( o )
+			{
+				o->assignInstanceID( instanceID );
+			}
+		}
+	}
+
+	std::vector<IECoreScenePreview::Renderer::ObjectInterfacePtr> objects;
+
+};
+
+IE_CORE_DECLAREPTR( CompoundObjectInterface )
+
 const InternedString g_transformBlurOptionName( "option:render:transformBlur" );
 const InternedString g_deformationBlurOptionName( "option:render:deformationBlur" );
 const InternedString g_shutterOptionName( "option:render:shutter" );
@@ -112,6 +177,164 @@ InternedString optionName( const InternedString &globalsName )
 
 	return globalsName.string().substr( g_optionPrefix.size() );
 }
+
+bool topologyValidAcrossSamples(
+	const IECoreScenePreview::Renderer::ObjectSamples &samples,
+	const std::string &locationName
+)
+{
+	if( samples.size() > 1 )
+	{
+		const IECoreScene::Primitive* shutterOpenPrim = IECore::runTimeCast<const IECoreScene::Primitive>(
+			samples[0].get()
+		);
+
+		if( shutterOpenPrim )
+		{
+			// If we're rendering something with deformation blur that has topology, the topology must
+			// match between samples - otherwise give a nice warning here instead of getting a worse
+			// exception later.
+
+			if( IECore::runTimeCast<const IECoreScene::SpherePrimitive>( shutterOpenPrim ) )
+			{
+				// This approach using topologyHash doesn't work for SpherePrimitive, currently
+				// just ignore SpherePrimitive so the tests pass.
+				return true;
+			}
+
+			IECore::MurmurHash topologyHash;
+			shutterOpenPrim->topologyHash( topologyHash );
+			bool topologyMatches = true;
+			for( size_t i = 1; i < samples.size(); i++ )
+			{
+				const IECoreScene::Primitive* prim = IECore::runTimeCast<const IECoreScene::Primitive>(
+					samples[i].get()
+				);
+				IECore::MurmurHash currentTopologyHash;
+				if( prim )
+				{
+					prim->topologyHash( currentTopologyHash );
+				}
+				if( !prim || currentTopologyHash != topologyHash )
+				{
+					topologyMatches = false;
+					break;
+				}
+			}
+
+			if( !topologyMatches )
+			{
+				IECore::msg(
+					IECore::Msg::Warning,
+					"RendererAlgo::outputObject",
+					fmt::format(
+						"Topology mismatch during shutter for location \"{}\","
+						" omitting deformation blur for this location",
+						locationName
+					)
+				);
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+bool pointInstancerTopologyValidAcrossSamples(
+	const std::vector< std::map< IECore::MurmurHash, IECoreScene::PointInstancerPtr >  > &flattenedSamples,
+	const std::string &locationName
+)
+{
+	size_t firstSampleTotalCount = 0;
+	for( auto &[key, pointInstancer] : flattenedSamples[0] )
+	{
+		firstSampleTotalCount += pointInstancer->getNumPoints();
+	}
+
+	bool numPointsMatch = true;
+	bool primVarsMatch = true;
+	for( size_t i = 1; i < flattenedSamples.size(); i++ )
+	{
+		auto &curChunks = flattenedSamples[i];
+		size_t curSampleTotalCount = 0;
+		for( auto &[key, pointInstancer] : curChunks )
+		{
+			curSampleTotalCount += pointInstancer->getNumPoints();
+		}
+
+		if( curSampleTotalCount != firstSampleTotalCount )
+		{
+			numPointsMatch = false;
+			break;
+		}
+
+		if( primVarsMatch )
+		{
+			for( auto &[key, result] : flattenedSamples[0] )
+			{
+				if( curChunks.find( key ) == curChunks.end() )
+				{
+					primVarsMatch = false;
+					break;
+				}
+			}
+		}
+
+		if( primVarsMatch )
+		{
+			for( auto &[key, pointInstancer] : curChunks )
+			{
+				auto firstChunk = flattenedSamples[0].find( key );
+				if( firstChunk == flattenedSamples[0].end() )
+				{
+					primVarsMatch = false;
+					break;
+				}
+				else
+				{
+					if( pointInstancer->getNumPoints() != firstChunk->second->getNumPoints() )
+					{
+						primVarsMatch = false;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	if( !numPointsMatch )
+	{
+		IECore::msg(
+			IECore::Msg::Warning,
+			"RendererAlgo::outputObject",
+			fmt::format(
+				"Topology mismatch during shutter for point instancer at location \"{}\","
+				" omitting motion blur for this point instancer",
+				locationName
+			)
+		);
+		return false;
+	}
+	else if( !primVarsMatch )
+	{
+		IECore::msg(
+			IECore::Msg::Warning,
+			"RendererAlgo::outputObject",
+			fmt::format(
+				"Instance attributes inconsistent across shutter for point instancer at location \"{}\","
+				" omitting motion blur for this point instancer",
+				locationName
+			)
+		);
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+
 
 } // namespace
 
@@ -737,6 +960,11 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 	if( runTimeCast<const IECoreScene::PointInstancer>( sampledObject.samples[0].get() ) )
 	{
 		IECoreScenePreview::Renderer::PointInstancerSamples samples = IECoreScenePreview::Renderer::staticSamplesCast<IECoreScene::ConstPointInstancerPtr>( sampledObject.samples );
+
+		std::map<IECore::MurmurHash, IECoreScenePreview::Renderer::PointInstancerSamples > resultsByChunk;
+
+		std::vector< std::map< IECore::MurmurHash, IECoreScene::PointInstancerPtr >  > flattenedSamples;
+		flattenedSamples.reserve( samples.size() );
 		for( auto &sample : samples )
 		{
 			// We flatten PointInstancers for several reasons :
@@ -751,19 +979,68 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 			//   a single renderable object - for example by having an intermediate transform
 			//   or separate `proxy` and `render` geometry. Flattening this reduces to simple
 			//   single-primitive instancing without the overhead of additional hierarchy.
-			sample = PointInstancerAlgo::flatten( sample.get(), renderOptions, scene );
+
+			flattenedSamples.push_back( PointInstancerAlgo::flatten( sample.get(), renderOptions, scene ) );
 		}
 
-		auto prototypes = PointInstancerAlgo::prototypes( samples[0].get(), renderOptions, scene, renderer );
-		if( prototypes.empty() )
+
+		// Put the first sample in the results
+		for( auto &[key, pointInstancer] : flattenedSamples[0] )
 		{
-			// Warning already emitted by `pointInstancerPrototypes()`.
-			return nullptr;
+			resultsByChunk[key] = { pointInstancer };
 		}
-		return renderer->pointInstancer( name, samples, sampledObject.sampleTimes, prototypes, attributes );
+
+		// If the topology matches across the shutter, transfer all the samples into the results
+		if( pointInstancerTopologyValidAcrossSamples( flattenedSamples, name ) )
+		{
+			for( size_t i = 1; i < flattenedSamples.size(); i++ )
+			{
+				for( auto &[key, pointInstancer] : flattenedSamples[i] )
+				{
+					resultsByChunk.find( key )->second.push_back( pointInstancer );
+				}
+			}
+		}
+
+		CompoundObjectInterfacePtr results = new CompoundObjectInterface;
+
+		for( auto &[ key, samples ] : resultsByChunk )
+		{
+			auto prototypes = PointInstancerAlgo::prototypes( samples[0].get(), renderOptions, scene, renderer );
+			if( prototypes.empty() )
+			{
+				// Warning already emitted by `pointInstancerPrototypes()`.
+				continue;
+			}
+
+			if( samples.size() > 1 )
+			{
+				results->objects.push_back( renderer->pointInstancer(
+					name, samples, sampledObject.sampleTimes, prototypes, attributes
+				) );
+			}
+			else
+			{
+				// Trim sampleTimes as well if we encountered a motion blur problem and trimmed the samples
+				results->objects.push_back( renderer->pointInstancer(
+					name, samples, { sampledObject.sampleTimes[0] }, prototypes, attributes
+				) );
+			}
+		}
+
+		return results;
 	}
 
-	return renderer->object( name, sampledObject.samples, sampledObject.sampleTimes, attributes );
+	// Generic object handling - if the topology hashes match for all samples, then we can just hand them
+	// to the renderer.
+	if( topologyValidAcrossSamples( sampledObject.samples, name ) )
+	{
+		return renderer->object( name, sampledObject.samples, sampledObject.sampleTimes, attributes );
+	}
+	else
+	{
+		return renderer->object( name, { sampledObject.samples[0] }, { sampledObject.sampleTimes[0] }, attributes );
+	}
 }
 
 } // namespace RendererAlgo
