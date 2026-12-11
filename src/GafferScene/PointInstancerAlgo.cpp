@@ -207,7 +207,7 @@ struct PrototypeLocation
 // When storing the data associated with a prototype, we split it into "chunks", where everything within a
 // chunk is required to have a matching set of primitive variable overrides. If a prototype contains a
 // mixture of nested instancers with different primitive variables overridden, or nested instancers and
-// basic locations with no primitive variable overrides, then flattenPrototype() will return multiple chunks
+// basic locations with no primitive variable overrides, then flattenedPrototype() will return multiple chunks
 
 // Type used to identify if things use the same primvars, and belong in the same chunk
 using PrimVarsMatchKey = IECore::MurmurHash;
@@ -288,8 +288,7 @@ FlatteningInfo getFlatteningInfo(
 
 	// For each prototype, get a flattened list of descendant locations
 	// with non-empty objects.
-	std::vector< FlattenedPrototype > flattenedPrototypes;
-	flattenedPrototypes.resize( prototypePaths.size() );
+	std::vector< FlattenedPrototype > flattenedPrototypes( prototypePaths.size() );
 
 	const auto &currentPath = Context::current()->get<ScenePlug::ScenePath>( ScenePlug::scenePathContextName );
 	const ThreadState &threadState = ThreadState::current();
@@ -938,7 +937,7 @@ FlattenedPrototype flattenedPrototype(
 					contributors[i] ? contributors[i]->locations.size() : 0
 				};
 			},
-			pointOffsets, numFlattenedPoints, result[ key ]->primVarOverrides
+			pointOffsets, numFlattenedPoints, result.find( key )->second->primVarOverrides
 		);
 	}
 
