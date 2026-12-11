@@ -50,7 +50,7 @@ parser.add_argument(
 	"--version",
 	help = "The version of RenderMan to install.",
 	default = "26.3",
-	choices = [ "26.3", "26.4", "27.0", "27.1", "27.2", "27.3" ],
+	choices = [ "26.3", "26.4", "27.0", "27.1", "27.2", "27.3", "28.0" ],
 )
 parser.add_argument(
 	"--dailyBuildDate",
@@ -152,6 +152,8 @@ else :
 		"27.2-nt" : ( "12771", "4545"),
 		"27.3-posix" : ( "12826", "4583"),
 		"27.3-nt" : ( "12828", "4583"),
+		"28.0-posix" : ( "12871", "4602"),
+		"28.0-nt" : ( "12873", "4602"),
 	}[f"{args.version}-{os.name}"]
 
 	downloadURL = "https://renderman.pixar.com/forum/download/release"
