@@ -138,8 +138,15 @@ Build
 - ZLib : Updated to version 1.3.1.
 - Windows : Updated Windows SDK to version 10.0.22621.0.
 
-1.7.x.x (relative to 1.7.8.0)
+1.7.x.x (relative to 1.7.8.1)
 =======
+
+
+
+1.7.8.1 (relative to 1.7.8.0)
+=======
+
+> Note : GafferML returns in this release.
 
 Fixes
 -----
