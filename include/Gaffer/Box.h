@@ -143,7 +143,7 @@ class GAFFER_API Box : public SubGraph
 		// Initialised lazily, when we first load a reference.
 		std::unique_ptr<ReferenceState> m_referenceState;
 
-		friend class IECorePython::RefCountedAccessor;
+		friend struct IECorePython::RefCountedAccessor;
 
 };
 
