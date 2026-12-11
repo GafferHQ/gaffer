@@ -1340,7 +1340,7 @@ libraries = {
 			"LIBS" : [ "GafferBindings", "GafferScene", "GafferImage", "GafferOSL", "IECoreScene$CORTEX_LIB_SUFFIX" ],
 		},
 		"oslHeaders" : glob.glob( "shaders/*/*.h" ),
-		"oslShaders" : glob.glob( "shaders/*.osl" ) + glob.glob( "shaders/*/*.osl" ),
+		"oslShaders" : glob.glob( "shaders/*.osl" ) + glob.glob( "shaders/*/*.osl" ) + glob.glob( "shaders/*/*/*.osl" ),
 	},
 
 	"GafferOSLUI" : {

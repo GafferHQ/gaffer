@@ -144,6 +144,18 @@ if oslcPath.exists() :
 if "IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS" not in os.environ :
 	os.environ["IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS"] = "1"
 
+# By default, we make available the old shaders that shipped with Gaffer 1.7 so we can load old USD
+# files
+if os.environ.get( "GAFFER_LEGACY_SHADERS", "1" ):
+	# This make the full paths with directory names available, used by scc files or USD files written
+	# without IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS
+	prependToPath( gafferRoot / "shaders" / "__legacyShaders", "OSL_SHADER_PATHS" )
+
+	# This makes the names with directories available, used by USD files written with
+	# IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS
+	for path in ( gafferRoot / "shaders" / "__legacyShaders" ).rglob( "*/" ) :
+		prependToPath( path, "OSL_SHADER_PATHS" )
+
 ## \todo Should we rename these to "osl" to match our "glsl" folder?
 prependToPath( gafferRoot / "shaders", "OSL_SHADER_PATHS" )
 prependToPath( pathlib.Path.home() / "gaffer" / "shaders", "OSL_SHADER_PATHS" )
