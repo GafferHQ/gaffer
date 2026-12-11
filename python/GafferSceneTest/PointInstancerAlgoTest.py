@@ -1155,11 +1155,43 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 
 		# check that everything is populated as expected
 		self.assertEqual( sum( [i.numPoints for i in flattened.values()] ), 1125 )
-		# TODO - how many chunks this is split into and the primvars in each chunk has a weird influence
-		# from the bug with how facevarying vars on an unsubdivided plain are handled. Make this check
-		# a bit more thorough once that's fixed. ( There's also the question of whether we add a merging
-		# step at the end ). But for the meantime, make sure we're seeing the primvars we expect.
-		self.assertEqual( set( next( iter( flattened.values() ) ).instanceAttributes().keys() ), set( [ "testVarA", "testVarB", "N", "uv" ] ) )
+
+		# If the top level instancer is setting all the primvars, then everything gets the same primvars,
+		# and we get one chunk with all instances.
+		self.assertEqual( len( flattened ), 1 )
+		self.assertEqual( set( next( iter( flattened.values() ) ).instanceAttributes().keys() ), set( [ "testVarA", "testVarB", "N" ] ) )
+
+		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
+
+		# Disable a primvar on some instances
+		instancer["doubleNestedShuffle"]["shuffles"][0]["enabled"].setValue( False )
+		instancer["baseShuffle"]["shuffles"][0]["enabled"].setValue( False )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/plane" )
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				instancer["out"].object( "/plane" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				instancer["out"]
+			)
+
+		# Still get the same total number of points
+		self.assertEqual( sum( [i.numPoints for i in flattened.values()] ), 1125 )
+
+		# Now we've got two chunks
+		self.assertEqual( len( flattened ), 2 )
+
+		# The chunk names are based on a hash of the prim var names in the chunk
+		chunk1Key = IECore.MurmurHash( "aa9d3f3b51ef9efae3b426f269514dc5" )
+		chunk2Key = IECore.MurmurHash( "bae04d83ccc4c9b6ccfe9c8e5773cc82" )
+
+		# Most of the points still have all prim vars set
+		self.assertEqual( flattened[chunk1Key].instanceAttributes().keys(), set( [ "testVarA", "testVarB", "N" ] ) )
+		self.assertEqual( flattened[chunk1Key].numPoints, 1080 )
+
+		# These 45 points don't have testVarA set
+		self.assertEqual( flattened[chunk2Key].instanceAttributes().keys(), set( [ "testVarB", "N" ] ) )
+		self.assertEqual( flattened[chunk2Key].numPoints, 45 )
 
 		self.assertMatchesNaiveFlatten( instancer["out"], "/plane" )
 
