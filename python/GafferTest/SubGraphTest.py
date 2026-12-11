@@ -135,3 +135,53 @@ class SubGraphTest( GafferTest.TestCase ) :
 		b["o"]["passThrough"].setInput( b["d2"]["out"] )
 
 		self.assertEqual( b.correspondingInput( b["o"].promotedPlug() ), b["i"].promotedPlug() )
+
+	# As exported using ExtensionAlgo in Gaffer 1.6.
+	class LegacyExtension( Gaffer.SubGraph ) :
+
+		def __init__( self, name = "Box" ) :
+
+			Gaffer.SubGraph.__init__( self, name )
+
+			self["in1"] = Gaffer.IntPlug( "in1", defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, )
+			self["in2"] = Gaffer.IntPlug( "in2", defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, )
+			self["Expression"] = Gaffer.Expression( "Expression" )
+			self["Expression"]["__in"].addChild( Gaffer.IntPlug( "p0", defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+			self["Expression"]["__in"].addChild( Gaffer.IntPlug( "p1", defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+			self["Expression"]["__out"].addChild( Gaffer.IntPlug( "p0", direction = Gaffer.Plug.Direction.Out, defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, ) )
+			self["out"] = Gaffer.IntPlug( "out", direction = Gaffer.Plug.Direction.Out, defaultValue = 0, flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic, )
+			self["Expression"]["__in"]["p0"].setInput( self["in1"] )
+			self["Expression"]["__in"]["p1"].setInput( self["in2"] )
+			self["out"].setInput( self["Expression"]["__out"]["p0"] )
+			self["Expression"]["__engine"].setValue( 'python' )
+			self["Expression"]["__expression"].setValue( 'parent["__out"]["p0"] = parent["__in"]["p0"] - parent["__in"]["p1"]' )
+
+			self.__removeDynamicFlags()
+
+		def __removeDynamicFlags( self ) :
+
+			for plug in Gaffer.Plug.Range( self ) :
+				plug.setFlags( Gaffer.Plug.Flags.Dynamic, False )
+				if not isinstance( plug, ( Gaffer.SplineffPlug, Gaffer.SplinefColor3fPlug, Gaffer.SplinefColor4fPlug ) ) :
+					for plug in Gaffer.Plug.RecursiveRange( plug ) :
+						plug.setFlags( Gaffer.Plug.Flags.Dynamic, False )
+
+	IECore.registerRunTimeTyped( LegacyExtension, typeName = "LegacyExtension" )
+
+	def testLegacyExtension( self ) :
+
+		# In Gaffer 1.6 and earlier, ExtensionAlgo exported nodes as subclasses of
+		# SubGraph. While this was corrected in Gaffer 1.7, we still need to be able
+		# load extensions from prior versions.
+
+		script = Gaffer.ScriptNode()
+		script["node"] = self.LegacyExtension()
+		script["node"]["in1"].setValue( 10 )
+		script["node"]["in2"].setValue( 5 )
+		self.assertEqual( script["node"]["out"].getValue(), 5 )
+
+		script2 = Gaffer.ScriptNode()
+		script2.execute( script.serialise() )
+
+		self.assertEqual( script2["node"].keys(), script["node"].keys() )
+		self.assertEqual( script2["node"]["out"].getValue(), 5 )
