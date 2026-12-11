@@ -121,7 +121,7 @@ Build
 - Minizip : Updated to version 4.2.2.
 - OpenColorIO : Updated to version 2.5.2.
 - OpenEXR : Updated to version 3.4.16.
-- OpenImageIO : Updated to version 3.2.2.0.
+- OpenImageIO : Updated to version 3.2.3.0.
 - OpenJPEG : Updated to version 2.5.4.
 - OpenShadingLanguage : Updated to version 1.14.11.0.
 - OpenSubdiv : Updated to version 3.7.0.
