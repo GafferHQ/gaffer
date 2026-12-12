@@ -460,7 +460,7 @@ void fillPrimVars(
 )
 {
 	// List of variables we need to operate on
-	std::vector<InternedString> procVars;
+	std::set<InternedString> procVars;
 
 	// To save the caller having to explicitly pass in a variable map, we find the prim vars used by the
 	// prototypes by finding the first valid prototype.
@@ -498,7 +498,7 @@ void fillPrimVars(
 		IECore::DataPtr data = createFlattenedPrimitiveVariableData( primitiveVariable, numFlattenedPoints );
 		if( data )
 		{
-			procVars.push_back( name );
+			procVars.insert( name );
 			resultMap[name] = PrimitiveVariable( primitiveVariable.interpolation, data );
 		}
 	}
@@ -512,7 +512,7 @@ void fillPrimVars(
 			IECore::DataPtr data = createFlattenedPrimitiveVariableData( primitiveVariable, numFlattenedPoints );
 			if( data )
 			{
-				procVars.push_back( name );
+				procVars.insert( name );
 				resultMap[name] = PrimitiveVariable( primitiveVariable.interpolation, data );
 			}
 		}
@@ -522,6 +522,8 @@ void fillPrimVars(
 
 	std::mutex warningMutex;
 	std::string warning;
+	std::vector<InternedString> procVarsOrdered;
+	procVarsOrdered.insert( procVarsOrdered.end(), procVars.begin(), procVars.end() );
 
 	tbb::parallel_for(
 
@@ -529,8 +531,8 @@ void fillPrimVars(
 		// on just one primvar, and the length of data in that primvar it operates on should give us about
 		// one task per thread.
 		tbb::blocked_range2d<size_t, size_t>(
-			0, procVars.size(), 1,
-			0, numSources, ( numSources * procVars.size() ) / tbb::this_task_arena::max_concurrency() + 1
+			0, procVarsOrdered.size(), 1,
+			0, numSources, ( numSources * procVarsOrdered.size() ) / tbb::this_task_arena::max_concurrency() + 1
 		),
 
 		[&]( const tbb::blocked_range2d<size_t, size_t> &r )
@@ -538,7 +540,7 @@ void fillPrimVars(
 			// We use a simple_partitioner so that every task deals with just one primvar
 			assert( r.rows().end() == r.rows().begin() + 1 );
 
-			const IECore::InternedString &varName = procVars[ r.rows().begin() ];
+			const IECore::InternedString &varName = procVarsOrdered[ r.rows().begin() ];
 
 			Data *resultData = IECore::runTimeCast<Data>( resultMap.find( varName )->second.data.get() );
 			assert( resultData );
