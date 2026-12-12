@@ -995,8 +995,23 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 
 		CompoundObjectInterfacePtr results = new CompoundObjectInterface;
 
+
 		for( auto &[ key, samples ] : resultsByChunk )
 		{
+			const std::string *curName;
+			std::string allocatedName;
+			if( resultsByChunk.size() > 1 )
+			{
+				// If we're outputting multiple chunks, append a digit at the end so that the renderer
+				// won't complain about the chunks having the same name
+				allocatedName = fmt::format( "{}__{}", name, results->objects.size() + 1 );
+				curName = &allocatedName;
+			}
+			else
+			{
+				curName = &name;
+			}
+
 			auto prototypes = PointInstancerAlgo::prototypes( samples[0].get(), renderOptions, scene, renderer );
 			if( prototypes.empty() )
 			{
@@ -1007,14 +1022,14 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 			if( samples.size() > 1 )
 			{
 				results->objects.push_back( renderer->pointInstancer(
-					name, samples, sampledObject.sampleTimes, prototypes, attributes
+					*curName, samples, sampledObject.sampleTimes, prototypes, attributes
 				) );
 			}
 			else
 			{
 				// Trim sampleTimes as well if we encountered a motion blur problem and trimmed the samples
 				results->objects.push_back( renderer->pointInstancer(
-					name, samples, { sampledObject.sampleTimes[0] }, prototypes, attributes
+					*curName, samples, { sampledObject.sampleTimes[0] }, prototypes, attributes
 				) );
 			}
 		}
