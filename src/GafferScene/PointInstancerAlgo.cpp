@@ -558,13 +558,13 @@ void fillPrimVars(
 						std::optional<PrimitiveVariable::IndexedView<typename DataType::ValueType::value_type>> sourceIndexedView;
 						if( instancer )
 						{
-							sourceIndexedView = *instancer->variableIndexedView<DataType>(
+							sourceIndexedView = instancer->variableIndexedView<DataType>(
 								varName, PrimitiveVariable::Interpolation::Vertex, false
 							);
 
 							if( !sourceIndexedView )
 							{
-								sourceIndexedView = *instancer->variableIndexedView<DataType>(
+								sourceIndexedView = instancer->variableIndexedView<DataType>(
 									varName, PrimitiveVariable::Interpolation::Varying, false
 								);
 							}
