@@ -62,7 +62,20 @@ Gaffer.Metadata.registerNode(
 	## \todo Deprecate and remove in favour of `ui:childNodesAreViewable`.
 	"graphEditor:childrenViewable", True,
 
-	"layout:customWidget:fileName:widgetType", "GafferUI.ReferenceUI._FileNameWidget"
+	"layout:customWidget:fileName:widgetType", "GafferUI.ReferenceUI._FileNameWidget",
+
+	# Add + button for showing hidden plugs in the GraphEditor
+	"noduleLayout:customGadget:plugVisibility:gadgetType", "GafferUI.PlugVisibilityGadget",
+
+	plugs = {
+
+		"*" : [
+
+			"plugVisibilityGadget:showable", True,
+
+		],
+
+	}
 
 )
 
