@@ -668,33 +668,38 @@ class MetadataAlgoTest( GafferTest.TestCase ) :
 
 		# Numeric bookmarks are removed when loading References.
 
-		s = Gaffer.ScriptNode()
-		s["box"] = Gaffer.Box()
-		s["box"]["n"] = Gaffer.Node()
+		for nodeType in ( Gaffer.Box, Gaffer.Reference ) :
 
-		Gaffer.MetadataAlgo.setNumericBookmark( s, 1, s["box"]["n"] )
+			with self.subTest( nodeType = nodeType ) :
 
-		s["box"].exportForReference( self.temporaryDirectory() / "bookmarked.grf" )
+				s = Gaffer.ScriptNode()
+				s["box"] = Gaffer.Box()
+				s["box"]["n"] = Gaffer.Node()
 
-		# Bring reference back in
-		s["r"] = Gaffer.Reference()
-		s["r"].load( self.temporaryDirectory() / "bookmarked.grf" )
+				Gaffer.MetadataAlgo.setNumericBookmark( s, 1, s["box"]["n"] )
+				self.assertEqual( Gaffer.MetadataAlgo.numericBookmark( s["box"]["n"] ), 1 )
 
-		# Clashing Metadata was completely removed
-		self.assertEqual( Gaffer.Metadata.value( s["r"]["n"], "numericBookmark1" ), None )
-		self.assertEqual( Gaffer.MetadataAlgo.numericBookmark( s["r"]["n"] ), 0 )
-		self.assertEqual( Gaffer.MetadataAlgo.getNumericBookmark( s, 1 ), s["box"]["n"] )
+				s["box"].exportForReference( self.temporaryDirectory() / "bookmarked.grf" )
 
-		# Even without the clash, the metadata is removed
+				# Bring reference back in
+				s["r"] = nodeType()
+				s["r"].loadReference( self.temporaryDirectory() / "bookmarked.grf" )
 
-		Gaffer.MetadataAlgo.setNumericBookmark( s, 1, None )
+				# Clashing Metadata was completely removed
+				self.assertEqual( Gaffer.Metadata.value( s["r"]["n"], "numericBookmark1" ), None )
+				self.assertEqual( Gaffer.MetadataAlgo.numericBookmark( s["r"]["n"] ), 0 )
+				self.assertEqual( Gaffer.MetadataAlgo.getNumericBookmark( s, 1 ), s["box"]["n"] )
 
-		s["r2"] = Gaffer.Reference()
-		s["r2"].load( self.temporaryDirectory() / "bookmarked.grf" )
+				# Even without the clash, the metadata is removed
 
-		self.assertEqual( Gaffer.Metadata.value( s["r2"]["n"], "numericBookmark1" ), None )
-		self.assertEqual( Gaffer.MetadataAlgo.numericBookmark( s["r2"]["n"] ), 0 )
-		self.assertEqual( Gaffer.MetadataAlgo.getNumericBookmark( s, 1 ), None )
+				Gaffer.MetadataAlgo.setNumericBookmark( s, 1, None )
+
+				s["r2"] = Gaffer.Reference()
+				s["r2"].load( self.temporaryDirectory() / "bookmarked.grf" )
+
+				self.assertEqual( Gaffer.Metadata.value( s["r2"]["n"], "numericBookmark1" ), None )
+				self.assertEqual( Gaffer.MetadataAlgo.numericBookmark( s["r2"]["n"] ), 0 )
+				self.assertEqual( Gaffer.MetadataAlgo.getNumericBookmark( s, 1 ), None )
 
 	def testNumericBookmarksInReadOnlyBox( self ) :
 

@@ -69,4 +69,6 @@ class GAFFER_API SubGraph : public DependencyNode
 
 };
 
+IE_CORE_DECLAREPTR( SubGraph )
+
 } // namespace Gaffer

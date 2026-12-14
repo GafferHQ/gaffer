@@ -522,8 +522,8 @@ class PlugAlgoTest( GafferTest.TestCase ) :
 	def testNonBoxDoublePromote( self ) :
 
 		s = Gaffer.ScriptNode()
-		s['a'] = Gaffer.SubGraph()
-		s['a']['b'] = Gaffer.SubGraph()
+		s['a'] = Gaffer.Node()
+		s['a']['b'] = Gaffer.Node()
 		s['a']['b']['c'] = GafferTest.AddNode()
 		Gaffer.Metadata.registerValue( s['a']['b']['c']["op1"], "test", 10 )
 

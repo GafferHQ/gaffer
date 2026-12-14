@@ -37,13 +37,13 @@
 
 #include "boost/python.hpp"
 
+#include "Gaffer/Box.h"
 #include "Gaffer/BoxIn.h"
 #include "Gaffer/BoxOut.h"
 #include "Gaffer/Context.h"
 #include "Gaffer/Dot.h"
 #include "Gaffer/Node.h"
 #include "Gaffer/Plug.h"
-#include "Gaffer/Reference.h"
 #include "Gaffer/Switch.h"
 
 #include "GafferBindings/PlugBinding.h"
@@ -147,12 +147,12 @@ bool shouldSerialiseInput( const Plug *plug, const Serialisation &serialisation 
 			return false;
 		}
 	}
-	else if( auto reference = runTimeCast<const Reference>( plug->node() ) )
+	else if( auto box = runTimeCast<const Box>( plug->node() ) )
 	{
-		if( reference->isAncestorOf( plug->getInput()->node() ) )
+		if( box->isReference() && box->isAncestorOf( plug->getInput()->node() ) )
 		{
 			// Don't serialise connection from a plug on an internal node
-			// onto an external plug of the Reference. These will have been
+			// onto an external plug of the reference. These will have been
 			// serialised in the `.grf` file itself.
 			return false;
 		}
@@ -214,6 +214,13 @@ bool PlugSerialiser::childNeedsConstruction( const Gaffer::GraphComponent *child
 {
 	// cast is safe because of constraints maintained by Plug::acceptsChild().
 	const Plug *childPlug = static_cast<const Plug *>( child );
+	if( auto box = runTimeCast<const Box>( childPlug->node() ) )
+	{
+		if( box->isReference() && box->isReferenceable( childPlug ) )
+		{
+			return box->isChildEdit( childPlug );
+		}
+	}
 	return childPlug->getFlags( Plug::Dynamic | Plug::Serialisable );
 }
 

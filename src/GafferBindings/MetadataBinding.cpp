@@ -42,11 +42,11 @@
 #include "GafferBindings/Serialisation.h"
 #include "GafferBindings/ValuePlugBinding.h"
 
+#include "Gaffer/Box.h"
 #include "Gaffer/Metadata.h"
 #include "Gaffer/MetadataAlgo.h"
 #include "Gaffer/Node.h"
 #include "Gaffer/Plug.h"
-#include "Gaffer/Reference.h"
 
 #include "IECorePython/ScopedGILLock.h"
 
@@ -69,8 +69,8 @@ std::string metadataSerialisation( const Gaffer::GraphComponent *graphComponent,
 	const std::vector<InternedString> keys = Metadata::registeredValues( graphComponent, Metadata::RegistrationTypes::InstancePersistent );
 
 	const Plug *plug = runTimeCast<const Plug>( graphComponent );
-	const Reference *reference = plug ? runTimeCast<const Reference>( plug->node() ) : nullptr;
-	bool requireEdits = reference && plug && plug != reference->userPlug() && !reference->userPlug()->isAncestorOf( plug );
+	const Box *box = plug ? runTimeCast<const Box>( plug->node() ) : nullptr;
+	bool requireEdits = box && box->isReference() && plug && plug != box->userPlug() && !box->userPlug()->isAncestorOf( plug );
 
 	std::string result;
 	for( std::vector<InternedString>::const_iterator it = keys.begin(), eIt = keys.end(); it != eIt; ++it )
@@ -78,7 +78,7 @@ std::string metadataSerialisation( const Gaffer::GraphComponent *graphComponent,
 		// Metadata on Plugs that live on References only need to be
 		// serialised if they have been edited after loading the reference.
 		// Metadata on user plugs will always be serialised.
-		if( requireEdits && !reference->hasMetadataEdit( plug, *it ) )
+		if( requireEdits && !box->hasMetadataEdit( plug, *it ) )
 		{
 			continue;
 		}

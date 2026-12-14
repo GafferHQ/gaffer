@@ -379,7 +379,10 @@ void BoxIO::parentChanging( Gaffer::GraphComponent *newParent )
 	// in order for the operations below to be undoable.
 
 	Box *box = parent<Box>();
-	if( box && !MetadataAlgo::getChildNodesAreReadOnly( box ) )
+	/// \todo `childNodesAreReadOnly` is UI metadata, and shouldn't be used here.
+	/// `isReference()` should be sufficient on its own, once Image Engine's custom
+	/// box node has been updated to use it.
+	if( box && !(box->isReference() || MetadataAlgo::getChildNodesAreReadOnly( box ) ) )
 	{
 		m_promotedPlugNameChangedConnection.disconnect();
 		m_promotedPlugParentChangedConnection.disconnect();
