@@ -1,7 +1,10 @@
 1.7.x.x (relative to 1.7.8.1)
 =======
 
+Improvements
+------------
 
+- Reference : Added the ability to hide plugs from the GraphEditor, using the plug context menu or the <kbd>/</kbd> shortcut. Hidden plugs can be shown again using the <kbd>+</kbd> button on the node.
 
 1.7.8.1 (relative to 1.7.8.0)
 =======

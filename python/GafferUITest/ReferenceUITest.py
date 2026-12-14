@@ -34,7 +34,10 @@
 #
 ##########################################################################
 
+import IECore
+
 import Gaffer
+import GafferTest
 import GafferUI
 import GafferUITest
 
@@ -87,3 +90,60 @@ class ReferenceUITest( GafferUITest.TestCase ) :
 
 		self.assertFalse( Gaffer.MetadataAlgo.readOnly( s["a1"] ) )
 		self.assertFalse( Gaffer.MetadataAlgo.readOnly( s["a1"]["p1"] ) )
+
+	def testPlugVisibility( self ) :
+
+		s = Gaffer.ScriptNode()
+
+		s["b"] = Gaffer.Box()
+		for name in ( "a", "b" ) :
+			s["b"][name + "Node"] = GafferTest.AddNode()
+			Gaffer.PlugAlgo.promote( s["b"][name + "Node"]["op1"] ).setName( name )
+
+		# Plugs hidden on the Box should be hidden on the Reference
+		# by default, but can be shown.
+
+		Gaffer.Metadata.registerValue( s["b"]["b"], "noduleLayout:visible", False )
+
+		s["b"].exportForReference( self.temporaryDirectory() / "test.grf" )
+		s["r"] = Gaffer.Reference()
+		s["r"].load( self.temporaryDirectory() / "test.grf" )
+
+		graphGadget = GafferUI.GraphGadget( s )
+		nodeGadget = graphGadget.nodeGadget( s["r"] )
+		visibilityGadget = GafferUI.NoduleLayout( s["r"], "top" ).customGadget( "plugVisibility" )
+
+		self.assertIsNotNone( nodeGadget.nodule( s["r"]["a"] ) )
+		self.assertIsNone( nodeGadget.nodule( s["r"]["b"] ) )
+		self.assertTrue( visibilityGadget.getVisible() )
+
+		Gaffer.Metadata.registerValue( s["r"]["b"], "noduleLayout:visible", True )
+		self.assertIsNotNone( nodeGadget.nodule( s["r"]["b"] ) )
+		self.assertFalse( visibilityGadget.getVisible() )
+
+		# Plugs can be hidden from the GraphEditor.
+
+		graphEditor = GafferUI.GraphEditor( s )
+		GafferUI._PlugVisibilityGadget.connectToEditor( graphEditor )
+
+		menuDefinition = IECore.MenuDefinition()
+		graphEditor.plugContextMenuSignal()( graphEditor, s["r"]["a"], menuDefinition )
+		hideItem = menuDefinition.item( "/Hide" )
+		self.assertTrue( hideItem.active )
+
+		with Gaffer.UndoScope( s ) :
+			hideItem.command()
+
+		self.assertIsNone( nodeGadget.nodule( s["r"]["a"] ) )
+		self.assertTrue( visibilityGadget.getVisible() )
+
+		# The hidden state survives saving and reloading.
+
+		s2 = Gaffer.ScriptNode()
+		s2.execute( s.serialise() )
+		self.assertEqual( Gaffer.Metadata.value( s2["r"]["a"], "noduleLayout:visible" ), False )
+		self.assertEqual( Gaffer.Metadata.value( s2["r"]["b"], "noduleLayout:visible" ), True )
+
+		s2["r"].load( self.temporaryDirectory() / "test.grf" )
+		self.assertEqual( Gaffer.Metadata.value( s2["r"]["a"], "noduleLayout:visible" ), False )
+		self.assertEqual( Gaffer.Metadata.value( s2["r"]["b"], "noduleLayout:visible" ), True )
