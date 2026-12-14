@@ -287,3 +287,24 @@ class MenuTest( GafferUITest.TestCase ) :
 			self.assertRegex( message.message, "Captured variable .* creates cyclic reference back to Menu." )
 
 		label.menu = None # Break cycles
+
+	def testItemWithSameNameAsSubMenu( self ) :
+
+		for paths in [
+			[ "/a", "/a/b", "/a/c", "/d" ],
+			[ "/a/b", "/a/c", "/a", "/d" ],
+		] :
+
+			with self.subTest( paths = paths ) :
+
+				definition = IECore.MenuDefinition()
+				for path in paths :
+					definition.append( path, { "command" : lambda : None } )
+
+				menu = GafferUI.Menu( definition )
+				menu._buildFully()
+
+				actions = menu._qtWidget().actions()
+				self.assertEqual( [ a.text() for a in actions ], [ "a", "d" ] )
+				self.assertIsNotNone( actions[0].menu() )
+				self.assertEqual( [ a.text() for a in actions[0].menu().actions() ], [ "a", "b", "c" ] )

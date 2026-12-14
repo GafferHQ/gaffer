@@ -280,6 +280,12 @@ class Menu( GafferUI.Widget ) :
 
 		needsBottomSpacer = False
 
+		# Get all submenus in in path components if there are components involved.
+		subMenuNames = {
+			path.strip( "/" ).split( "/" )[0] for path, item in definition.items()
+			if "/" in path.strip( "/" )
+		}
+
 		done = set()
 		for path, item in definition.items() :
 
@@ -288,7 +294,7 @@ class Menu( GafferUI.Widget ) :
 
 			if not name in done :
 
-				if len( pathComponents ) > 1 :
+				if len( pathComponents ) > 1 or name in subMenuNames :
 
 					# it's an intermediate submenu we need to make
 					# to construct the path to something else
@@ -297,6 +303,12 @@ class Menu( GafferUI.Widget ) :
 					qtMenu.addMenu( subMenu )
 
 					subMenu.__definition = definition.reRooted( "/" + name + "/" )
+
+					# If there is also an item with the same name as the submenu,
+					# put it at the top of the submenu rather than losing either.
+					namedItem = next( ( i for p, i in definition.items() if p.strip( "/" ) == name ), None )
+					if namedItem is not None :
+						subMenu.__definition.prepend( "/" + name, namedItem )
 					subMenu.aboutToShow.connect( functools.partial( Gaffer.WeakMethod( self.__build ), weakref.ref( subMenu ) ) )
 					if recurse :
 						self.__build( subMenu, recurse, forShortCuts=forShortCuts )

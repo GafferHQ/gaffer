@@ -1,7 +1,10 @@
 1.7.x.x (relative to 1.7.8.1)
 =======
 
+Fixes
+-----
 
+- Menu : Fixed bug where a submenu was omitted if there was also a menu item with the same name. The item is now shown at the top of the submenu instead. This affected set menus when using `SetUI.setMenuPathFunction()` to create submenus, such as for sets named `TEST` and `TEST:head` (#5294).
 
 1.7.8.1 (relative to 1.7.8.0)
 =======
