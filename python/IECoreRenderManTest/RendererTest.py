@@ -2708,7 +2708,13 @@ class RendererTest( GafferTest.TestCase ) :
 		messageHandler = IECore.CapturingMessageHandler()
 		render( True , messageHandler )
 		self.assertEqual( len( messageHandler.messages ), 1 )
-		self.assertEqual( messageHandler.messages[0].message, "R56049 Incremental rendering recovery succeeded; resuming render at checkpoint 2." )
+		self.assertRegex(
+			messageHandler.messages[0].message,
+			# RIS
+			"(R56049 Incremental rendering recovery succeeded; resuming render at checkpoint 2.)|"
+			# XPU
+			"(W26000 Rendering recovery from .* succeeded; resuming render at iteration 1.)"
+		)
 
 	def testAssignID( self ) :
 
@@ -4569,15 +4575,10 @@ class XPURendererTest( RendererTest ) :
 
 	renderer = "RenderManXPU"
 
-	## \todo Figure out why this test fails with XPU. It does seem
-	# that XPU will write a checkpoint sometimes, but possibly only if we make
-	# the render take longer. It's hard to tell if its actually recovering from
-	# checkpoints, but I've been unable to convince myself it is - it certainly
-	# doesn't emit the R56049 message we hope for.
-	@unittest.skip( "XPU checkpointing status unclear" )
+	@unittest.skipIf( IECoreRenderMan.renderManMajorVersion() < 28, "XPU checkpointing not supported until RenderMan 28" )
 	def testCheckpointing( self ):
 
-		pass
+		RendererTest.testCheckpointing( self )
 
 	@unittest.skipIf( GafferTest.inCI(), "XPU segfault on CI" )
 	def testMeshLight( self ):
