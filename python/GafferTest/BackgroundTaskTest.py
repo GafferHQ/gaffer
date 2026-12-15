@@ -254,3 +254,145 @@ class BackgroundTaskTest( GafferTest.TestCase ) :
 		# GIL while doing that then it'll never be able to
 		# check for cancellation, and we'll deadlock.
 		del task
+
+	def testUpstreamDependencies( self ) :
+
+		s = Gaffer.ScriptNode()
+		s["upstream"] = GafferTest.AddNode()
+		s["subject"] = GafferTest.AddNode()
+		s["subject"]["op1"].setInput( s["upstream"]["sum"] )
+		s["downstream"] = GafferTest.AddNode()
+		s["downstream"]["op1"].setInput( s["subject"]["sum"] )
+		s["unrelated"] = GafferTest.AddNode()
+
+		def f( canceller ) :
+
+			while True :
+				IECore.Canceller.check( canceller )
+
+		def increment( plug ) :
+
+			plug.setValue( plug.getValue() + 1 )
+
+		def assertCancellation( edit, dependencies, cancelled ) :
+
+			t = Gaffer.BackgroundTask( s["subject"]["sum"], f, dependencies )
+			edit()
+			if cancelled :
+				self.assertEqual( t.status(), t.Status.Cancelled )
+			else :
+				self.assertIn( t.status(), { t.Status.Pending, t.Status.Running } )
+			t.cancelAndWait()
+
+		Dependencies = Gaffer.BackgroundTask.Dependencies
+
+		for plug, isUpstream in [
+			( s["upstream"]["op1"], True ),
+			( s["subject"]["op2"], True ),
+			( s["downstream"]["op2"], False ),
+			( s["unrelated"]["op1"], False ),
+		] :
+
+			# Tasks depending on the ScriptNode are cancelled by any edit.
+			assertCancellation( lambda : increment( plug ), Dependencies.ScriptNode, cancelled = True )
+
+			# Tasks declaring upstream dependencies aren't cancelled by edits to unrelated or downstream plugs.
+			assertCancellation( lambda : increment( plug ), Dependencies.Upstream, cancelled = isUpstream )
+
+			with Gaffer.UndoScope( s ) :
+				increment( plug )
+			assertCancellation( s.undo, Dependencies.Upstream, cancelled = isUpstream )
+
+		# Other edits still cancel tasks declaring upstream dependencies.
+		assertCancellation( lambda : s["unrelated"]["op1"].setInput( s["upstream"]["sum"] ), Dependencies.Upstream, cancelled = True )
+		assertCancellation( lambda : s.addChild( GafferTest.AddNode() ), Dependencies.Upstream, cancelled = True )
+
+	def testCompoundPlugDependencies( self ) :
+
+		s = Gaffer.ScriptNode()
+		s["upstream"] = Gaffer.Node()
+		s["upstream"]["user"]["v"] = Gaffer.V3fPlug()
+		s["upstream"]["user"]["unrelated"] = Gaffer.V3fPlug()
+		s["subject"] = Gaffer.Node()
+		s["subject"]["user"]["v"] = Gaffer.V3fPlug()
+		s["subject"]["user"]["v"].setInput( s["upstream"]["user"]["v"] )
+		s["unrelated"] = Gaffer.Node()
+		s["unrelated"]["user"]["v"] = Gaffer.V3fPlug()
+
+		def f( canceller ) :
+
+			while True :
+				IECore.Canceller.check( canceller )
+
+		def assertCancellation( plug, dependencies, cancelled ) :
+
+			t = Gaffer.BackgroundTask( s["subject"]["user"]["v"], f, dependencies )
+
+			plug.setValue( plug.getValue() + 1 )
+			if cancelled :
+				self.assertEqual( t.status(), t.Status.Cancelled )
+			else :
+				self.assertIn( t.status(), { t.Status.Pending, t.Status.Running } )
+			t.cancelAndWait()
+
+		for plug, isUpstream in [
+			( s["upstream"]["user"]["unrelated"]["x"], False ),
+			( s["upstream"]["user"]["v"]["x"], True ),
+			( s["unrelated"]["user"]["v"]["x"], False ),
+		] :
+			for dependencies in [
+				Gaffer.BackgroundTask.Dependencies.ScriptNode,
+				Gaffer.BackgroundTask.Dependencies.Upstream
+			] :
+				assertCancellation(
+					plug, dependencies,
+					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream
+				)
+
+	def testPlugSetHandlerDependencies( self ) :
+
+		s = Gaffer.ScriptNode()
+		s["upstream"] = GafferTest.AddNode()
+		s["subject"] = GafferTest.AddNode()
+		s["subject"]["op1"].setInput( s["upstream"]["sum"] )
+		s["downstream"] = GafferTest.AddNode()
+		s["downstream"]["op1"].setInput( s["subject"]["sum"] )
+		s["unrelated"] = GafferTest.AddNode()
+
+		def f( canceller ) :
+
+			while True :
+				IECore.Canceller.check( canceller )
+
+		def assertCancellation( plugToSet, dependencies, cancelled ) :
+
+			def plugSet( plug ) :
+
+				if plug.isSame( s["unrelated"]["op1"] ) :
+					plugToSet.setValue( plugToSet.getValue() + 1 )
+
+			c = s["unrelated"].plugSetSignal().connect( plugSet, scoped = True )
+
+			t = Gaffer.BackgroundTask( s["subject"]["sum"], f, dependencies )
+
+			s["unrelated"]["op1"].setValue( s["unrelated"]["op1"].getValue() + 1 )
+			if cancelled :
+				self.assertEqual( t.status(), t.Status.Cancelled )
+			else :
+				self.assertIn( t.status(), { t.Status.Pending, t.Status.Running } )
+			t.cancelAndWait()
+
+		for plug, isUpstream in [
+			( s["upstream"]["op1"], True ),
+			( s["subject"]["op2"], True ),
+			( s["downstream"]["op2"], False ),
+			( s["unrelated"]["op2"], False ),
+		] :
+			for dependencies in [
+				Gaffer.BackgroundTask.Dependencies.ScriptNode,
+				Gaffer.BackgroundTask.Dependencies.Upstream
+			] :
+				assertCancellation(
+					plug, dependencies,
+					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream
+				)

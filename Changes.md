@@ -65,6 +65,7 @@ API
 - Metadata : `compatibility:childAlias` metadata can now refer to descendants, to account for children moving to a container within the original parent.
 - Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
 - Box : Added `instanceCreatedSignal()`, emitted every time a Box is created.
+- BackgroundTask : Added `dependencies` constructor argument.
 
 Breaking Changes
 ----------------
@@ -105,6 +106,7 @@ Breaking Changes
 - Reference :
   - Rederived from Box, and deprecated. Use Box instead.
   - Removed support for loading `.grf` files from versions prior to 0.18.0.0.
+- ValuePlug : Slots connected to `plugSetSignal()` now run within the dirty propagation scope of the value edit. Dirty signals from edits they make are now emitted after original edit instead of immediately.
 
 Build
 -----

@@ -816,6 +816,17 @@ class Plug::DirtyPlugs
 			}
 		}
 
+		bool pending( const Plug *plug ) const
+		{
+			if( !m_scopeCount || m_emitting )
+			{
+				// We don't know what will be dirtied, so be conservative.
+				return true;
+			}
+			// The `const_cast()` is harmless because we only use it for lookup.
+			return m_plugs.count( const_cast<Plug *>( plug ) );
+		}
+
 		static DirtyPlugs &local()
 		{
 			static tbb::enumerable_thread_specific<Plug::DirtyPlugs> g_dirtyPlugs;
@@ -993,6 +1004,11 @@ void Plug::popDirtyPropagationScope()
 void Plug::flushDirtyPropagationScope()
 {
 	DirtyPlugs::local().flush();
+}
+
+bool Plug::dirtinessPending( const Plug *plug )
+{
+	return DirtyPlugs::local().pending( plug );
 }
 
 void Plug::dirty()

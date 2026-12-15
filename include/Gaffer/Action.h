@@ -105,7 +105,8 @@ class GAFFER_API Action : public IECore::RunTimeTyped
 		/// > _certain_ that there is no possible interaction between this Action
 		/// > and a concurrent background task. At the time of writing, the only
 		/// > known valid use is in the Metadata system (because computations are
-		/// > not allowed to depend on metadata).
+		/// > not allowed to depend on metadata), and in SetValueAction as it
+		/// > handles cancellation itself.
 		static void enact( GraphComponentPtr subject, const Function &doFn, const Function &undoFn, bool cancelBackgroundTasks = true );
 
 	protected :

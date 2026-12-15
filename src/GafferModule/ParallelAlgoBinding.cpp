@@ -83,7 +83,7 @@ std::shared_ptr<boost::python::object> withGILAcquireDeleter( const boost::pytho
 	);
 }
 
-std::shared_ptr<BackgroundTask> backgroundTaskConstructor( const Plug *subject, object f )
+std::shared_ptr<BackgroundTask> backgroundTaskConstructor( const Plug *subject, object f, BackgroundTask::Dependencies dependencies )
 {
 	auto fPtr = withGILAcquireDeleter( f );
 	auto backgroundTask = std::make_unique<BackgroundTask>(
@@ -98,7 +98,8 @@ std::shared_ptr<BackgroundTask> backgroundTaskConstructor( const Plug *subject, 
 			{
 				IECorePython::ExceptionAlgo::translatePythonException();
 			}
-		}
+		},
+		dependencies
 	);
 
 	return withGILReleaseDeleter( backgroundTask );
@@ -253,14 +254,8 @@ void GafferModule::bindParallelAlgo()
 {
 
 	{
-		scope s = class_<BackgroundTask, boost::noncopyable>( "BackgroundTask", no_init )
-			.def( "__init__", make_constructor( &backgroundTaskConstructor, default_call_policies() ) )
-			.def( "cancel", &backgroundTaskCancel )
-			.def( "wait", &backgroundTaskWait )
-			.def( "waitFor", &backgroundTaskWaitFor )
-			.def( "cancelAndWait", &backgroundTaskCancelAndWait )
-			.def( "status", &backgroundTaskStatus )
-		;
+		class_<BackgroundTask, boost::noncopyable> backgroundTaskClass( "BackgroundTask", no_init );
+		scope s = backgroundTaskClass;
 
 		enum_<BackgroundTask::Status>( "Status" )
 			.value( "Pending", BackgroundTask::Pending )
@@ -268,6 +263,26 @@ void GafferModule::bindParallelAlgo()
 			.value( "Completed", BackgroundTask::Completed )
 			.value( "Cancelled", BackgroundTask::Cancelled )
 			.value( "Errored", BackgroundTask::Errored )
+		;
+
+		enum_<BackgroundTask::Dependencies>( "Dependencies" )
+			.value( "ScriptNode", BackgroundTask::Dependencies::ScriptNode )
+			.value( "Upstream", BackgroundTask::Dependencies::Upstream )
+		;
+
+		backgroundTaskClass
+			.def(
+				"__init__",
+				make_constructor(
+					&backgroundTaskConstructor, default_call_policies(),
+					( arg( "subject" ), arg( "function" ), arg( "dependencies" ) = BackgroundTask::Dependencies::ScriptNode )
+				)
+			)
+			.def( "cancel", &backgroundTaskCancel )
+			.def( "wait", &backgroundTaskWait )
+			.def( "waitFor", &backgroundTaskWaitFor )
+			.def( "cancelAndWait", &backgroundTaskCancelAndWait )
+			.def( "status", &backgroundTaskStatus )
 		;
 	}
 

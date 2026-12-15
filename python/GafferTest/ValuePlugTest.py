@@ -1046,6 +1046,25 @@ class ValuePlugTest( GafferTest.TestCase ) :
 					node["in"].setValue( i )
 					self.assertEqual( node["out"].getValue(), i )
 
+	def testPlugSetDirtyPropagationOrder( self ) :
+
+		n = GafferTest.AddNode()
+
+		def setCallback( plug ) :
+
+			if plug.isSame( n["op1"] ) :
+				n["op2"].setValue( 2 )
+
+		n.plugSetSignal().connect( setCallback )
+		cs = GafferTest.CapturingSlot( n.plugDirtiedSignal() )
+
+		n["op1"].setValue( 1 )
+
+		self.assertEqual( len( cs ), 3 )
+		self.assertTrue( cs[0][0].isSame( n["op1"] ) )
+		self.assertTrue( cs[1][0].isSame( n["op2"] ) )
+		self.assertTrue( cs[2][0].isSame( n["sum"] ) )
+
 	def setUp( self ) :
 
 		GafferTest.TestCase.setUp( self )

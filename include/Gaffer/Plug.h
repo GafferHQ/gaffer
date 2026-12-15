@@ -276,6 +276,11 @@ class GAFFER_API Plug : public GraphComponent
 		// the two private methods above.
 		friend class DirtyPropagationScope;
 
+		// Returns true if `plug` has been recorded by `propagateDirtiness()` in
+		// the current DirtyPropagationScope, or if dirtiness cannot be determined.
+		static bool dirtinessPending( const Plug *plug );
+		friend class BackgroundTask;
+
 		class DirtyPlugs;
 
 		Direction m_direction;
