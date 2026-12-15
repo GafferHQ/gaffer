@@ -62,6 +62,7 @@ GafferUI.GraphBookmarksUI.appendScriptWindowMenuDefinitions( scriptWindowMenu, p
 # Turn on backups by default, so they are supported by the open functions
 # in the file menu. They can be turned off again in the preferences menu.
 GafferUI.Backups.acquire( application )
+scriptWindowMenu.insertAfter( "/File/Revert To Backup", { "subMenu" : GafferUI.FileMenu.revertToBackup }, "/File/Revert To Saved" )
 
 ## Help menu
 ###########################################################################
