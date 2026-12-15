@@ -103,3 +103,46 @@ class StandardStyleTest( GafferUITest.TestCase ) :
 
 		s.setFont( GafferUI.Style.TextType.LabelText, f )
 		self.assertEqual( len( cs ), 3 )
+
+		s.setFontScale( GafferUI.Style.TextType.HeadingText, 3.0 )
+		self.assertEqual( len( cs ), 4 )
+		self.assertTrue( cs[3][0].isSame( s ) )
+
+		s.setFontScale( GafferUI.Style.TextType.HeadingText, 3.0 )
+		self.assertEqual( len( cs ), 4 )
+
+	def testFontScaleAccessors( self ) :
+
+		s = GafferUI.StandardStyle()
+
+		self.assertIn( "HeadingText", GafferUI.Style.TextType.names )
+		self.assertIn( "LastText", GafferUI.Style.TextType.names )
+
+		scale = 1.5
+		for n in GafferUI.Style.TextType.names :
+
+			if n == "LastText" :
+				continue
+
+			v = getattr( GafferUI.Style.TextType, n )
+			s.setFontScale( v, scale )
+			self.assertAlmostEqual( s.getFontScale( v ), scale )
+
+			scale += 0.5
+
+	def testDefaultStyle( self ) :
+
+		originalStyle = GafferUI.Style.getDefaultStyle()
+		self.addCleanup( GafferUI.Style.setDefaultStyle, originalStyle )
+
+		s = GafferUI.StandardStyle()
+		self.assertFalse( originalStyle.isSame( s ) )
+
+		GafferUI.Style.setDefaultStyle( s )
+		self.assertTrue( GafferUI.Style.getDefaultStyle().isSame( s ) )
+
+	def testAxesEnum( self ) :
+
+		expected = ( "X", "Y", "Z", "XY", "XZ", "YZ", "XYZ" )
+		values = [ getattr( GafferUI.Style.Axes, name ) for name in expected ]
+		self.assertEqual( len( set( values ) ), len( expected ) )
