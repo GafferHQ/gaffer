@@ -64,6 +64,7 @@ namespace
 const string g_renderManPrefix( "ri:" );
 const IECore::InternedString g_cameraOption( "camera" );
 const IECore::InternedString g_checkpointIntervalOption( "ri:checkpoint:interval" );
+const IECore::InternedString g_checkpointRecoverOption( "ri:checkpoint:recover" );
 const IECore::InternedString g_layerName( "layerName" );
 const IECore::InternedString g_layerPerLightGroup( "layerPerLightGroup" );
 const IECore::InternedString g_sampleMotionOption( "sampleMotion" );
@@ -489,6 +490,22 @@ void Globals::option( const IECore::InternedString &name, const IECore::Object *
 		// unclear whether Riley uses the value from the target or from the
 		// option, but certainly for interactive edits the option needs to be
 		// updated to see a change.
+	}
+
+	if( name == g_checkpointRecoverOption )
+	{
+		// Set undocumented render parameter used to control recovery in XPU.
+		if( auto *d = optionCast<const IntData>( value, name ) )
+		{
+			m_renderParameters.SetInteger( RtUString( "attemptRecovery" ), d->readable() );
+		}
+		else
+		{
+			m_renderParameters.Remove( RtUString( "attemptRecovery" ) );
+		}
+		// Fall through so we update `m_options` as well. This is needed for
+		// RIS, where our `Session` constructor turns it into a `-recover`
+		// argument.
 	}
 
 	if( name == g_integratorOption )
