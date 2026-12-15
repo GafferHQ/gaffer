@@ -2387,3 +2387,64 @@ class RenderControllerTest( GafferSceneTest.SceneTestCase ) :
 		prototype = renderer.capturedObject( "/instancer" ).capturedPointInstancerPrototypes()[0]
 		self.assertEqual( [ s.radius() for s in prototype.samples ], [ 1 ] )
 		self.assertEqual( prototype.times, [ 1 ] )
+
+	def testBackgroundUpdateCancellationDependencies( self ) :
+
+		script = Gaffer.ScriptNode()
+
+		script["upstream"] = GafferTest.AddNode()
+		script["sphere"] = GafferScene.Sphere()
+		script["sphere"]["radius"].setInput( script["upstream"]["sum"] )
+
+		script["expression"] = Gaffer.Expression()
+		script["expression"].setExpression( inspect.cleandoc(
+			"""
+			import time
+			import IECore
+			for i in range( 1000 ) :
+				IECore.Canceller.check( context.canceller() )
+				time.sleep( 0.01 )
+			parent["upstream"]["op1"] = 1
+			"""
+		) )
+
+		script["unrelated"] = GafferTest.AddNode()
+		script["downstream"] = GafferScene.StandardOptions()
+		script["downstream"]["in"].setInput( script["sphere"]["out"] )
+
+		renderer = GafferScene.Private.IECoreScenePreview.CapturingRenderer()
+		controller = GafferScene.RenderController( script["sphere"]["out"], Gaffer.Context(), renderer )
+		controller.setMinimumExpansionDepth( 1 )
+
+		Status = Gaffer.BackgroundTask.Status
+
+		# Value edits that don't affect the scene shouldn't cancel the update.
+
+		task = controller.updateInBackground()
+		script["unrelated"]["op1"].setValue( 1 )
+		self.assertIn( task.status(), { Status.Pending, Status.Running } )
+
+		script["downstream"]["options"]["render:deformationBlur"]["enabled"].setValue( True )
+		self.assertIn( task.status(), { Status.Pending, Status.Running } )
+
+		# Value edits that do affect the scene will cancel.
+
+		script["sphere"]["name"].setValue( "ball" )
+		self.assertEqual( task.status(), Status.Cancelled )
+
+		task = controller.updateInBackground()
+		self.assertIn( task.status(), { Status.Pending, Status.Running } )
+		script["upstream"]["op2"].setValue( 2 )
+		self.assertEqual( task.status(), Status.Cancelled )
+
+		# Other unrelated edits still cancel.
+
+		task = controller.updateInBackground()
+		self.assertIn( task.status(), { Status.Pending, Status.Running } )
+		script["unrelated2"] = GafferTest.AddNode()
+		self.assertEqual( task.status(), Status.Cancelled )
+
+		task = controller.updateInBackground()
+		self.assertIn( task.status(), { Status.Pending, Status.Running } )
+		script["unrelated2"]["op2"].setInput( script["sphere"]["radius"] )
+		self.assertEqual( task.status(), Status.Cancelled )

@@ -51,6 +51,7 @@
 #include "fmt/format.h"
 
 #include <thread>
+#include <vector>
 
 using namespace IECore;
 using namespace Gaffer;
@@ -130,6 +131,8 @@ struct ActiveTask
 	// Held via Ptr to keep the script alive
 	// for the duration of the task.
 	ConstScriptNodePtr subject;
+	// The subject plug of tasks with `Dependencies::Upstream`.
+	ConstPlugPtr subjectPlug;
 };
 
 using ActiveTasks = boost::multi_index::multi_index_container<
@@ -171,7 +174,7 @@ struct BackgroundTask::TaskData : public boost::noncopyable
 	std::thread::id threadId; // Thread that is executing `function`, if any
 };
 
-BackgroundTask::BackgroundTask( const Plug *subject, const Function &function )
+BackgroundTask::BackgroundTask( const Plug *subject, const Function &function, Dependencies dependencies )
 	:	m_function( function ), m_taskData( std::make_shared<TaskData>( &m_function ) )
 {
 	const ScriptNode *s = scriptNode( subject );
@@ -180,7 +183,7 @@ BackgroundTask::BackgroundTask( const Plug *subject, const Function &function )
 		IECore::msg( IECore::Msg::Level::Warning, "BackgroundTask", fmt::format( "Unable to find ScriptNode for {}", subject->fullName() ) );
 	}
 
-	activeTasks().insert( ActiveTask{ this, s } );
+	activeTasks().insert( ActiveTask{ this, s, dependencies == Dependencies::Upstream ? subject : nullptr } );
 
 	// Enqueue task into current arena.
 	tbb::task_arena( tbb::task_arena::attach() ).enqueue(
@@ -327,7 +330,7 @@ BackgroundTask::Status BackgroundTask::status() const
 	return m_taskData->status;
 }
 
-void BackgroundTask::cancelAffectedTasks( const GraphComponent *actionSubject )
+void BackgroundTask::cancelAffectedTasks( const GraphComponent *actionSubject, bool useDirtyPropagation )
 {
 	const ActiveTasks &a = activeTasks();
 	if( !a.size() )
@@ -338,9 +341,10 @@ void BackgroundTask::cancelAffectedTasks( const GraphComponent *actionSubject )
 	// Here our goal is to cancel any tasks which will be affected
 	// by the edit about to be made to `actionSubject`. In theory
 	// the most accurate thing to do might be to limit cancellation
-	// to only the downstream affected plugs for `actionSubject`, but
-	// for now we content ourselves with a cruder approach : we simply
-	// cancel all tasks from the same ScriptNode.
+	// to only the downstream affected plugs for `actionSubject`.
+	// We do accurate cancellation only for tasks with `Dependencies::Upstream`,
+	// but for the rest we content ourselves with a cruder approach :
+	// we simply cancel all tasks from the same ScriptNode.
 	/// \todo Investigate fancier approaches.
 
 	const ScriptNode *s = scriptNode( actionSubject );
@@ -361,18 +365,24 @@ void BackgroundTask::cancelAffectedTasks( const GraphComponent *actionSubject )
 
 	auto range = a.get<1>().equal_range( s );
 
-	// Call cancel for everything first.
+	std::vector<BackgroundTask *> affectedTasks;
 	for( auto it = range.first; it != range.second; ++it )
 	{
-		it->task->cancel();
+		if( !useDirtyPropagation || !it->subjectPlug || Plug::dirtinessPending( it->subjectPlug.get() ) )
+		{
+			affectedTasks.push_back( it->task );
+		}
+	}
+
+	// Call cancel for everything first.
+	for( auto task : affectedTasks )
+	{
+		task->cancel();
 	}
 	// And then perform all the waits. This way the wait on one
 	// task doesn't delay the start of cancellation for the next.
-	for( auto it = range.first; it != range.second; )
+	for( auto task : affectedTasks )
 	{
-		// Wait invalidates iterator, so must increment first.
-		auto nextIt = std::next( it );
-		it->task->wait();
-		it = nextIt;
+		task->wait();
 	}
 }

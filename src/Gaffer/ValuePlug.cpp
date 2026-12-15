@@ -38,8 +38,10 @@
 #include "Gaffer/ValuePlug.h"
 
 #include "Gaffer/Action.h"
+#include "Gaffer/BackgroundTask.h"
 #include "Gaffer/ComputeNode.h"
 #include "Gaffer/Context.h"
+#include "Gaffer/DirtyPropagationScope.h"
 #include "Gaffer/Private/IECorePreview/LRUCache.h"
 #include "Gaffer/Process.h"
 
@@ -173,6 +175,13 @@ ValuePlug::HashCacheMode defaultHashCacheMode()
 	}
 	return ValuePlug::HashCacheMode::Standard;
 }
+
+/// \todo Remove once maintainers of third-party nodes have had a chance to
+/// ensure their `affects()` implementations are accurate.
+const bool g_legacyCancellation = [] () {
+	const char *c = getenv( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" );
+	return c && !strcmp( c, "1" );
+}();
 
 } // namespace
 
@@ -726,7 +735,7 @@ class ValuePlug::SetValueAction : public Gaffer::Action
 		IE_CORE_DECLARERUNTIMETYPEDEXTENSION( Gaffer::ValuePlug::SetValueAction, SetValueActionTypeId, Gaffer::Action );
 
 		SetValueAction( ValuePlugPtr plug, IECore::ConstObjectPtr value )
-			:	m_plug( plug ), m_doValue( value ), m_undoValue( plug->m_staticValue )
+			:	Action( /* cancelBackgroundTasks = */ false ), m_plug( plug ), m_doValue( value ), m_undoValue( plug->m_staticValue )
 		{
 		}
 
@@ -740,13 +749,13 @@ class ValuePlug::SetValueAction : public Gaffer::Action
 		void doAction() override
 		{
 			Action::doAction();
-			m_plug->setValueInternal( m_doValue, true );
+			setValue( m_doValue );
 		}
 
 		void undoAction() override
 		{
 			Action::undoAction();
-			m_plug->setValueInternal( m_undoValue, true );
+			setValue( m_undoValue );
 		}
 
 		bool canMerge( const Action *other ) const override
@@ -766,6 +775,26 @@ class ValuePlug::SetValueAction : public Gaffer::Action
 		}
 
 	private :
+
+		void setValue( const IECore::ConstObjectPtr &value )
+		{
+			if( g_legacyCancellation )
+			{
+				BackgroundTask::cancelAffectedTasks( m_plug.get() );
+				m_plug->setValueInternal( value, /* propagateDirtiness = */ true );
+				return;
+			}
+
+			// We cancel background tasks here rather than leaving it to `Action`,
+			// so we can rely on dirty propagation to more accurately cancel tasks
+			// declaring `Dependencies::Upstream`.
+			/// \todo Other edits, such as `Plug::setInput()` still cancel all tasks.
+			/// They could use a similar approach.
+			DirtyPropagationScope dirtyPropagationScope;
+			propagateDirtiness( m_plug.get() );
+			BackgroundTask::cancelAffectedTasks( m_plug.get(), /* useDirtyPropagation = */ true );
+			m_plug->setValueInternal( value, /* propagateDirtiness = */ false );
+		}
 
 		ValuePlugPtr m_plug;
 		IECore::ConstObjectPtr m_doValue;

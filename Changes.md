@@ -39,6 +39,7 @@ Improvements
 - MetadataWidget : Prevented creation of redundant metadata with the same value as a previously registered fallback.
 - ReverseWinding : The first vertex for each face now remains unchanged, better matching other DCCs.
 - SceneReader, SceneWriter : When reversing the winding on meshes, the first vertex for each face now remains unchanged, better matching other DCCs.
+- Viewer : Improved 3D viewer update responsiveness. Background updates are no longer restarted when editing the values of plugs that don't affect the viewed scene. Caution : Background task cancellation is now reliant on nodes having accurate `affects()` implementations, which may expose issues with third-party nodes. Set the `GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION` environment variable to `1` to revert to the behaviour from Gaffer 1.7.
 
 Fixes
 -----
@@ -65,6 +66,8 @@ API
 - Metadata : `compatibility:childAlias` metadata can now refer to descendants, to account for children moving to a container within the original parent.
 - Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
 - Box : Added `instanceCreatedSignal()`, emitted every time a Box is created.
+- BackgroundTask : Added `dependencies` constructor argument.
+- ParallelAlgo : Added `dependencies` argument to `callOnBackgroundThread()`.
 
 Breaking Changes
 ----------------
@@ -105,6 +108,7 @@ Breaking Changes
 - Reference :
   - Rederived from Box, and deprecated. Use Box instead.
   - Removed support for loading `.grf` files from versions prior to 0.18.0.0.
+- ValuePlug : Slots connected to `plugSetSignal()` now run within the dirty propagation scope of the value edit. Dirty signals from edits they make are now emitted after original edit instead of immediately.
 
 Build
 -----

@@ -1482,7 +1482,8 @@ std::shared_ptr<Gaffer::BackgroundTask> RenderController::updateInBackground( co
 				updateInternal( callback, &priorityPaths, /* signalCompletion = */ false );
 			}
 			updateInternal( callback );
-		}
+		},
+		BackgroundTask::Dependencies::Upstream
 	);
 
 	return m_backgroundTask;

@@ -72,6 +72,17 @@ class GAFFER_API BackgroundTask : public boost::noncopyable
 
 		using Function = std::function<void ( const IECore::Canceller & )>;
 
+		enum class Dependencies
+		{
+			/// The task may access any plug in the ScriptNode containing
+			/// `subject`, and is cancelled by any edit within that ScriptNode.
+			ScriptNode,
+			/// The task may only access `subject` and its upstream plugs.
+			/// Plug value edits only cancel the task if they dirty `subject`.
+			/// All other edits within the ScriptNode cancel the task.
+			Upstream
+		};
+
 		/// Launches a background task to run `function`, which is expected
 		/// to perform asynchronous computes using the `subject` plug.
 		/// The `function` is passed an `IECore::Canceller` object which must
@@ -79,7 +90,7 @@ class GAFFER_API BackgroundTask : public boost::noncopyable
 		///
 		/// > Note : Gaffer's responsiveness to asynchronous edits is entirely
 		/// > dependent on prompt responses to cancellation requests.
-		BackgroundTask( const Plug *subject, const Function &function );
+		BackgroundTask( const Plug *subject, const Function &function, Dependencies dependencies = Dependencies::ScriptNode );
 		/// Calls `cancelAndWait()`. This allows the lifetime of the
 		/// BackgroundTask to be used to protect access to resources
 		//  required by the background function.
@@ -122,10 +133,15 @@ class GAFFER_API BackgroundTask : public boost::noncopyable
 	private :
 
 		// Called by `Action` to ensure that any related tasks are cancelled
-		// before an edit is made to `actionSubject`.
-		static void cancelAffectedTasks( const GraphComponent *actionSubject );
+		// before an edit is made to `actionSubject`. If `useDirtyPropagation`
+		// is true, tasks with `Dependencies::Upstream` are only cancelled if
+		// the edit dirties their subject. Note : `useDirtyPropagation` requires
+		// cancelAffectedTasks to be called within a DirtyPropagationScope where
+		// dirtiness has already been propagated.
+		static void cancelAffectedTasks( const GraphComponent *actionSubject, bool useDirtyPropagation = false );
 		friend class Action;
 		friend class ScriptNode;
+		friend class ValuePlug;
 
 		// Function to be executed.
 		Function m_function;
