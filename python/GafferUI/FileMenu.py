@@ -36,6 +36,7 @@
 ##########################################################################
 
 import os
+import datetime
 import functools
 import imath
 
@@ -100,7 +101,7 @@ def __addScript( application, fileName, dialogueParentWindow = None, asNew = Fal
 
 	recoveryFileName = None
 	backups = GafferUI.Backups.acquire( application, createIfNecessary = False )
-	if backups is not None :
+	if backups is not None and backups.settings()["promptOnOpen"].getValue() :
 		recoveryFileName = backups.recoveryFile( fileName )
 		if recoveryFileName :
 			dialogue = GafferUI.ConfirmationDialogue(
@@ -171,22 +172,23 @@ def openRecent( menu ) :
 	with IECore.IgnoredExceptions( AttributeError ) :
 		recentFiles = applicationRoot.__recentFiles
 
-	result = IECore.MenuDefinition()
-	if recentFiles :
-		for index, fileName in enumerate( recentFiles ) :
-			result.append(
-				"/" + str( index ),
-				{
-					"label": os.path.basename( fileName ),
-					"command" : functools.partial( __open, currentScript, fileName ),
-					"description" : fileName,
-					"active" : os.path.isfile( fileName )
-				}
-			)
-	else :
-		result.append( "/None Available", { "active" : False } )
+	items = []
+	for fileName in recentFiles :
+		try :
+			modified = datetime.datetime.fromtimestamp( os.stat( fileName ).st_mtime )
+		except OSError :
+			modified = None
+		items.append( (
+			modified or datetime.datetime.min,
+			{
+				"label": os.path.basename( fileName ),
+				"command" : functools.partial( __open, currentScript, fileName ),
+				"description" : fileName,
+				"active" : modified is not None
+			}
+		) )
 
-	return result
+	return __datedMenuDefinition( items )
 
 ## This function adds a file to the list shown in the File/OpenRecent menu, and saves a recentFiles.py
 # in the application's user startup folder so the settings will persist.
@@ -299,6 +301,84 @@ def revertToSaved( menu ) :
 		parentWindow = scriptWindow
 	) :
 		scriptWindow.scriptNode().load( continueOnError = True )
+
+## A function suitable as the submenu callable for a File/Revert To Backup menu item. It must be invoked
+# from a menu which has a ScriptWindow in its ancestry, and requires Backups to have been acquired for
+# the application.
+def revertToBackup( menu ) :
+
+	scriptWindow = menu.ancestor( GafferUI.ScriptWindow )
+	script = scriptWindow.scriptNode()
+
+	backups = GafferUI.Backups.acquire( script.ancestor( Gaffer.ApplicationRoot ), createIfNecessary = False )
+	backupFiles = backups.backups( script )
+
+	items = []
+	for backupFile in reversed( backupFiles ) :
+		modified = datetime.datetime.fromtimestamp( backupFile.stat().st_mtime )
+		items.append( (
+			modified,
+			{
+				"label" : modified.strftime( "%H:%M" if ( datetime.date.today() - modified.date() ).days <= 1 else "%Y-%m-%d %H:%M" ),
+				"command" : functools.partial( __revertToBackup, backupFile ),
+				"description" : str( backupFile ),
+			}
+		) )
+
+	return __datedMenuDefinition( items )
+
+# Groups `( datetime, item )` pairs under "Today", "Yesterday", "Last Week" and "Older" headers.
+def __datedMenuDefinition( items ) :
+
+	sections = { "Today" : [], "Yesterday" : [], "Last Week" : [], "Older" : [] }
+	today = datetime.date.today()
+	for modified, item in items :
+		days = ( today - modified.date() ).days
+		section = "Today" if days <= 0 else "Yesterday" if days == 1 else "Last Week" if days < 7 else "Older"
+		sections[section].append( item )
+
+	result = IECore.MenuDefinition()
+	for section, sectionItems in sections.items() :
+		if sectionItems :
+			result.append( "/{}Divider".format( section ), { "divider" : True, "label" : section } )
+		for index, item in enumerate( sectionItems ) :
+			result.append( "/{}{}".format( section, index ), item )
+
+	if not items :
+		result.append( "/None Available", { "active" : False } )
+
+	return result
+
+def __revertToBackup( backupFile, menu ) :
+
+	scriptWindow = menu.ancestor( GafferUI.ScriptWindow )
+	script = scriptWindow.scriptNode()
+
+	if script["unsavedChanges"].getValue() :
+		dialogue = GafferUI.ConfirmationDialogue(
+			title = "Discard Unsaved Changes?",
+			message = "There are unsaved changes which will be lost. "
+				"Discard them and revert to the backup?",
+			confirmLabel = "Revert",
+			cancelLabel = "Cancel",
+		)
+		if not dialogue.waitForConfirmation( parentWindow = scriptWindow ) :
+			return
+
+	# Load the backup, but keep the original filename so the user can
+	# resave and continue as before.
+	fileName = script["fileName"].getValue()
+	with GafferUI.ErrorDialogue.ErrorHandler(
+		title = "Errors Occurred During Loading",
+		closeLabel = "Oy vey",
+		parentWindow = scriptWindow
+	) :
+		try :
+			script["fileName"].setValue( backupFile )
+			script.load( continueOnError = True )
+		finally :
+			script["fileName"].setValue( fileName )
+			script["unsavedChanges"].setValue( True )
 
 def __revertToSavedAvailable( menu ) :
 
