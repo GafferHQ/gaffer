@@ -431,6 +431,12 @@ void SceneGadget::setOpenGLOptions( const IECore::CompoundObject *options )
 		return;
 	}
 
+	if( m_updateTask )
+	{
+		m_updateTask->cancelAndWait();
+		m_updateTask.reset();
+	}
+
 	// Output anything that has changed or was added
 
 	for( const auto &option : options->members() )
