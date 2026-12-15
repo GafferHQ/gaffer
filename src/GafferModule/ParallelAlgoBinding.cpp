@@ -223,7 +223,7 @@ void popUIThreadCallHandler()
 	ParallelAlgo::popUIThreadCallHandler();
 }
 
-std::shared_ptr<BackgroundTask> callOnBackgroundThread( const Plug *subject, boost::python::object f )
+std::shared_ptr<BackgroundTask> callOnBackgroundThread( const Plug *subject, boost::python::object f, BackgroundTask::Dependencies dependencies )
 {
 	// The BackgroundTask we return will own the python function we
 	// pass to it. Wrap the function so that the GIL is acquired
@@ -242,7 +242,8 @@ std::shared_ptr<BackgroundTask> callOnBackgroundThread( const Plug *subject, boo
 			{
 				IECorePython::ExceptionAlgo::translatePythonException();
 			}
-		}
+		},
+		dependencies
 	);
 
 	return withGILReleaseDeleter( backgroundTask );
@@ -296,6 +297,6 @@ void GafferModule::bindParallelAlgo()
 	def( "pushUIThreadCallHandler", &pushUIThreadCallHandler );
 	def( "popUIThreadCallHandler", &popUIThreadCallHandler );
 	def( "canCallOnUIThread", &ParallelAlgo::canCallOnUIThread );
-	def( "callOnBackgroundThread", &callOnBackgroundThread );
+	def( "callOnBackgroundThread", &callOnBackgroundThread, ( arg( "subject" ), arg( "function" ), arg( "dependencies" ) = BackgroundTask::Dependencies::ScriptNode ) );
 
 }

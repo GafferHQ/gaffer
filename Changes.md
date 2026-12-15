@@ -66,6 +66,7 @@ API
 - Widget : Deprecated `_postConstructor()` method - override `_constructionFinished()` instead.
 - Box : Added `instanceCreatedSignal()`, emitted every time a Box is created.
 - BackgroundTask : Added `dependencies` constructor argument.
+- ParallelAlgo : Added `dependencies` argument to `callOnBackgroundThread()`.
 
 Breaking Changes
 ----------------

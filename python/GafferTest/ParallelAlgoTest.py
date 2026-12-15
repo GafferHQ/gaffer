@@ -263,3 +263,41 @@ class ParallelAlgoTest( GafferTest.TestCase ) :
 		# process, so we expect it to have been transferred to the
 		# background thread and remained active there for the duration.
 		self.assertEqual( m.plugStatistics( s["n"]["product"] ).computeCount, 10000 )
+
+	def testCallOnBackgroundThreadDependencies( self ) :
+
+		s = Gaffer.ScriptNode()
+		s["upstream"] = GafferTest.AddNode()
+		s["subject"] = GafferTest.AddNode()
+		s["subject"]["op1"].setInput( s["upstream"]["sum"] )
+		s["downstream"] = GafferTest.AddNode()
+		s["downstream"]["op1"].setInput( s["subject"]["sum"] )
+		s["unrelated"] = GafferTest.AddNode()
+
+		def f() :
+
+			while True :
+				IECore.Canceller.check( Gaffer.Context.current().canceller() )
+
+		for plug, isUpstream in [
+			( s["upstream"]["op1"], True ),
+			( s["subject"]["op2"], True ),
+			( s["downstream"]["op2"], False ),
+			( s["unrelated"]["op1"], False ),
+		] :
+			for dependencies in [
+				Gaffer.BackgroundTask.Dependencies.ScriptNode,
+				Gaffer.BackgroundTask.Dependencies.Upstream
+			] :
+
+				with self.subTest( plug = plug, dependencies = dependencies ) :
+
+					t = Gaffer.ParallelAlgo.callOnBackgroundThread( s["subject"]["sum"], f, dependencies )
+
+					plug.setValue( plug.getValue() + 1 )
+					if dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream :
+						self.assertEqual( t.status(), t.Status.Cancelled )
+					else :
+						self.assertIn( t.status(), { t.Status.Pending, t.Status.Running } )
+
+					t.cancelAndWait()
