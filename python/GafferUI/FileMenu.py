@@ -172,22 +172,23 @@ def openRecent( menu ) :
 	with IECore.IgnoredExceptions( AttributeError ) :
 		recentFiles = applicationRoot.__recentFiles
 
-	result = IECore.MenuDefinition()
-	if recentFiles :
-		for index, fileName in enumerate( recentFiles ) :
-			result.append(
-				"/" + str( index ),
-				{
-					"label": os.path.basename( fileName ),
-					"command" : functools.partial( __open, currentScript, fileName ),
-					"description" : fileName,
-					"active" : os.path.isfile( fileName )
-				}
-			)
-	else :
-		result.append( "/None Available", { "active" : False } )
+	items = []
+	for fileName in recentFiles :
+		try :
+			modified = datetime.datetime.fromtimestamp( os.stat( fileName ).st_mtime )
+		except OSError :
+			modified = None
+		items.append( (
+			modified or datetime.datetime.min,
+			{
+				"label": os.path.basename( fileName ),
+				"command" : functools.partial( __open, currentScript, fileName ),
+				"description" : fileName,
+				"active" : modified is not None
+			}
+		) )
 
-	return result
+	return __datedMenuDefinition( items )
 
 ## This function adds a file to the list shown in the File/OpenRecent menu, and saves a recentFiles.py
 # in the application's user startup folder so the settings will persist.
@@ -312,19 +313,38 @@ def revertToBackup( menu ) :
 	backups = GafferUI.Backups.acquire( script.ancestor( Gaffer.ApplicationRoot ), createIfNecessary = False )
 	backupFiles = backups.backups( script )
 
-	result = IECore.MenuDefinition()
-	for index, backupFile in enumerate( reversed( backupFiles ) ) :
+	items = []
+	for backupFile in reversed( backupFiles ) :
 		modified = datetime.datetime.fromtimestamp( backupFile.stat().st_mtime )
-		result.append(
-			"/" + str( index ),
+		items.append( (
+			modified,
 			{
-				"label" : modified.strftime( "%Y-%m-%d %H:%M" ),
+				"label" : modified.strftime( "%H:%M" if ( datetime.date.today() - modified.date() ).days <= 1 else "%Y-%m-%d %H:%M" ),
 				"command" : functools.partial( __revertToBackup, backupFile ),
 				"description" : str( backupFile ),
 			}
-		)
+		) )
 
-	if not backupFiles :
+	return __datedMenuDefinition( items )
+
+# Groups `( datetime, item )` pairs under "Today", "Yesterday", "Last Week" and "Older" headers.
+def __datedMenuDefinition( items ) :
+
+	sections = { "Today" : [], "Yesterday" : [], "Last Week" : [], "Older" : [] }
+	today = datetime.date.today()
+	for modified, item in items :
+		days = ( today - modified.date() ).days
+		section = "Today" if days <= 0 else "Yesterday" if days == 1 else "Last Week" if days < 7 else "Older"
+		sections[section].append( item )
+
+	result = IECore.MenuDefinition()
+	for section, sectionItems in sections.items() :
+		if sectionItems :
+			result.append( "/{}Divider".format( section ), { "divider" : True, "label" : section } )
+		for index, item in enumerate( sectionItems ) :
+			result.append( "/{}{}".format( section, index ), item )
+
+	if not items :
 		result.append( "/None Available", { "active" : False } )
 
 	return result
