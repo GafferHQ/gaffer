@@ -1060,10 +1060,17 @@ class ValuePlugTest( GafferTest.TestCase ) :
 
 		n["op1"].setValue( 1 )
 
-		self.assertEqual( len( cs ), 3 )
-		self.assertTrue( cs[0][0].isSame( n["op1"] ) )
-		self.assertTrue( cs[1][0].isSame( n["op2"] ) )
-		self.assertTrue( cs[2][0].isSame( n["sum"] ) )
+		if os.environ.get( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" ) == "1" :
+			self.assertEqual( len( cs ), 4 )
+			self.assertTrue( cs[0][0].isSame( n["op2"] ) )
+			self.assertTrue( cs[1][0].isSame( n["sum"] ) )
+			self.assertTrue( cs[2][0].isSame( n["op1"] ) )
+			self.assertTrue( cs[3][0].isSame( n["sum"] ) )
+		else :
+			self.assertEqual( len( cs ), 3 )
+			self.assertTrue( cs[0][0].isSame( n["op1"] ) )
+			self.assertTrue( cs[1][0].isSame( n["op2"] ) )
+			self.assertTrue( cs[2][0].isSame( n["sum"] ) )
 
 	def setUp( self ) :
 

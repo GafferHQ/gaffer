@@ -34,6 +34,7 @@
 #
 ##########################################################################
 
+import os
 import threading
 import timeit
 import queue
@@ -279,6 +280,8 @@ class ParallelAlgoTest( GafferTest.TestCase ) :
 			while True :
 				IECore.Canceller.check( Gaffer.Context.current().canceller() )
 
+		legacyCancellation = os.environ.get( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" ) == "1"
+
 		for plug, isUpstream in [
 			( s["upstream"]["op1"], True ),
 			( s["subject"]["op2"], True ),
@@ -295,7 +298,7 @@ class ParallelAlgoTest( GafferTest.TestCase ) :
 					t = Gaffer.ParallelAlgo.callOnBackgroundThread( s["subject"]["sum"], f, dependencies )
 
 					plug.setValue( plug.getValue() + 1 )
-					if dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream :
+					if dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream or legacyCancellation :
 						self.assertEqual( t.status(), t.Status.Cancelled )
 					else :
 						self.assertIn( t.status(), { t.Status.Pending, t.Status.Running } )

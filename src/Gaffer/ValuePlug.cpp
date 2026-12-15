@@ -176,6 +176,13 @@ ValuePlug::HashCacheMode defaultHashCacheMode()
 	return ValuePlug::HashCacheMode::Standard;
 }
 
+/// \todo Remove once maintainers of third-party nodes have had a chance to
+/// ensure their `affects()` implementations are accurate.
+const bool g_legacyCancellation = [] () {
+	const char *c = getenv( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" );
+	return c && !strcmp( c, "1" );
+}();
+
 } // namespace
 
 namespace std
@@ -771,6 +778,13 @@ class ValuePlug::SetValueAction : public Gaffer::Action
 
 		void setValue( const IECore::ConstObjectPtr &value )
 		{
+			if( g_legacyCancellation )
+			{
+				BackgroundTask::cancelAffectedTasks( m_plug.get() );
+				m_plug->setValueInternal( value, /* propagateDirtiness = */ true );
+				return;
+			}
+
 			// We cancel background tasks here rather than leaving it to `Action`,
 			// so we can rely on dirty propagation to more accurately cancel tasks
 			// declaring `Dependencies::Upstream`.

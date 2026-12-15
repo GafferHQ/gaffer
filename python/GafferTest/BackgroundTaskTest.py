@@ -35,8 +35,11 @@
 ##########################################################################
 
 import functools
+import os
+import subprocess
 import threading
 import time
+import unittest
 
 import IECore
 
@@ -44,6 +47,12 @@ import Gaffer
 import GafferTest
 
 class BackgroundTaskTest( GafferTest.TestCase ) :
+
+	def setUp( self ) :
+
+		GafferTest.TestCase.setUp( self )
+
+		self.__legacyCancellation = os.environ.get( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" ) == "1"
 
 	def testManualCancellation( self ) :
 
@@ -297,11 +306,11 @@ class BackgroundTaskTest( GafferTest.TestCase ) :
 			assertCancellation( lambda : increment( plug ), Dependencies.ScriptNode, cancelled = True )
 
 			# Tasks declaring upstream dependencies aren't cancelled by edits to unrelated or downstream plugs.
-			assertCancellation( lambda : increment( plug ), Dependencies.Upstream, cancelled = isUpstream )
+			assertCancellation( lambda : increment( plug ), Dependencies.Upstream, cancelled = isUpstream or self.__legacyCancellation )
 
 			with Gaffer.UndoScope( s ) :
 				increment( plug )
-			assertCancellation( s.undo, Dependencies.Upstream, cancelled = isUpstream )
+			assertCancellation( s.undo, Dependencies.Upstream, cancelled = isUpstream or self.__legacyCancellation )
 
 		# Other edits still cancel tasks declaring upstream dependencies.
 		assertCancellation( lambda : s["unrelated"]["op1"].setInput( s["upstream"]["sum"] ), Dependencies.Upstream, cancelled = True )
@@ -346,7 +355,7 @@ class BackgroundTaskTest( GafferTest.TestCase ) :
 			] :
 				assertCancellation(
 					plug, dependencies,
-					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream
+					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream or self.__legacyCancellation
 				)
 
 	def testPlugSetHandlerDependencies( self ) :
@@ -394,5 +403,18 @@ class BackgroundTaskTest( GafferTest.TestCase ) :
 			] :
 				assertCancellation(
 					plug, dependencies,
-					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream
+					cancelled = dependencies == Gaffer.BackgroundTask.Dependencies.ScriptNode or isUpstream or self.__legacyCancellation
 				)
+
+	@unittest.skipIf( os.environ.get( "GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION" ) == "1", "Legacy Cancellation Already Set" )
+	def testLegacyCancellation( self ) :
+
+		env = Gaffer.environment()
+		env["GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION"] = "1"
+		try :
+			subprocess.check_output(
+				[ str( Gaffer.executablePath() ), "test", "GafferTest.BackgroundTaskTest" ],
+				env = env, stderr = subprocess.STDOUT
+			)
+		except subprocess.CalledProcessError as e :
+			self.fail( e.output )

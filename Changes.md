@@ -39,7 +39,7 @@ Improvements
 - MetadataWidget : Prevented creation of redundant metadata with the same value as a previously registered fallback.
 - ReverseWinding : The first vertex for each face now remains unchanged, better matching other DCCs.
 - SceneReader, SceneWriter : When reversing the winding on meshes, the first vertex for each face now remains unchanged, better matching other DCCs.
-- Viewer : Improved 3D viewer update responsiveness. Background updates are no longer restarted when editing the values of plugs that don't affect the viewed scene.
+- Viewer : Improved 3D viewer update responsiveness. Background updates are no longer restarted when editing the values of plugs that don't affect the viewed scene. Caution : Background task cancellation is now reliant on nodes having accurate `affects()` implementations, which may expose issues with third-party nodes. Set the `GAFFER_BACKGROUNDTASK_LEGACY_CANCELLATION` environment variable to `1` to revert to the behaviour from Gaffer 1.7.
 
 Fixes
 -----
