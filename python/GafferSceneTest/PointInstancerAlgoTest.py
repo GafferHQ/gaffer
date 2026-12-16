@@ -1394,6 +1394,101 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testNestedVisibilityPrimVar( self ) :
+
+		prototype = GafferScene.Cube()
+		prototype["dimensions"].setValue( imath.V3f( 0.5, 0.25, 0.25 ) )
+
+		nestedPointInstancer = IECoreScene.PointInstancer( 1 )
+		nestedPointInstancer.setPosition( IECore.V3fVectorData( [
+			imath.V3f( 1, 0, 0 ), imath.V3f( 2, 0, 0 ), imath.V3f( 3, 0, 0 )
+		] ) )
+		nestedPointInstancer.setPrototypes( IECore.StringVectorData( [ "cube" ] ) )
+		nestedPointInstancer.setPrototypeIndex( IECore.IntVectorData( [ 0, 0, 0 ] ) )
+
+		nestedPointInstancerNode = GafferScene.ObjectToScene()
+		nestedPointInstancerNode["object"].setValue( nestedPointInstancer )
+		nestedPointInstancerNode["name"].setValue( "nestedInstancer" )
+
+		nestedParent = GafferScene.Parent()
+		nestedParent["in"].setInput( nestedPointInstancerNode["out"] )
+		nestedParent["children"][0].setInput( prototype["out"] )
+		nestedParent["parent"].setValue( "/nestedInstancer" )
+
+		pointInstancer = IECoreScene.PointInstancer( 1 )
+		pointInstancer.setPosition( IECore.V3fVectorData( [
+			imath.V3f( 0, 1, 0 ), imath.V3f( 0, 2, 0 ), imath.V3f( 0, 3, 0 )
+		] ) )
+		pointInstancer.setPrototypes( IECore.StringVectorData( [ "nestedInstancer" ] ) )
+		pointInstancer.setPrototypeIndex( IECore.IntVectorData( [ 0, 0, 0 ] ) )
+
+		pointInstancerNode = GafferScene.ObjectToScene()
+		pointInstancerNode["object"].setValue( pointInstancer )
+		pointInstancerNode["name"].setValue( "instancer" )
+
+		parent = GafferScene.Parent()
+		parent["in"].setInput( pointInstancerNode["out"] )
+		parent["children"][0].setInput( nestedParent["out"] )
+		parent["parent"].setValue( "/instancer" )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual( next( iter( flattened.values() ) ).numPoints, 9 )
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+		nestedPointInstancer.setInvisibleIDs( IECore.Int64VectorData( [ 1 ] ) )
+		nestedPointInstancerNode["object"].setValue( nestedPointInstancer )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual( next( iter( flattened.values() ) ).numPoints, 6 )
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+		pointInstancer.setInvisibleIDs( IECore.Int64VectorData( [ 0 ] ) )
+		pointInstancerNode["object"].setValue( pointInstancer )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual( next( iter( flattened.values() ) ).numPoints, 4 )
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+		nestedPointInstancer.setInvisibleIDs( IECore.Int64VectorData( [ 0, 1, 2 ] ) )
+		nestedPointInstancerNode["object"].setValue( nestedPointInstancer )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual( len( flattened ), 0 )
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenComplexTransforms( self ) :
 
 		instancer = self.ComplexNestedInstancer()

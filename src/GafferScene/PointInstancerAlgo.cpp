@@ -342,7 +342,7 @@ FlatteningInfo getFlatteningInfo(
 	// prototypes with matching prim vars.
 	for( const PrimVarsMatchKey &curVarSetKey : usedVarSetKeys )
 	{
-		FlatteningInfoChunk *curResult = results.try_emplace( curVarSetKey, std::make_unique<FlatteningInfoChunk>() ).first->second.get();
+		std::unique_ptr<FlatteningInfoChunk> curResult = std::make_unique<FlatteningInfoChunk>();
 
 		curResult->flattenedPrototypes.reserve( flattenedPrototypes.size() );
 		std::vector<ScenePlug::ScenePath> &curFlattenedPrototypeRoots = curResult->flattenedPrototypeRoots;
@@ -397,6 +397,11 @@ FlatteningInfo getFlatteningInfo(
 		}
 
 		curResult->numFlattenedPoints = numFlattenedPoints;
+
+		if( numFlattenedPoints > 0 )
+		{
+			results.try_emplace( curVarSetKey, std::move( curResult ) );
+		}
 	}
 
 	return results;
@@ -481,7 +486,8 @@ void fillPrimVars(
 		}
 	}
 
-	// Every chunk must have at least one prototype in it
+	// Every chunk must have at least one prototype in it ( because getFlatteningInfo discards chunks with
+	// nothing in them )
 	assert( firstValidPrimVars );
 
 	// Every prototype in the current chunk is required to have the same prim vars, so we can just take
