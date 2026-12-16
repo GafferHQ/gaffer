@@ -161,6 +161,8 @@ std::vector<IECoreScenePreview::Renderer::Prototype> Private::PointInstancerAlgo
 
 			for( size_t prototypeIndex = r.begin(); prototypeIndex != r.end(); ++prototypeIndex )
 			{
+				// \todo : This call is unnecessary, it could just be a ScenePlug::stringToPath(), since the
+				// prototypesPaths must come from flatten(), which will already have made the paths absolute.
 				auto fullPath = fullPrototypePath( prototypePaths[prototypeIndex], currentPath );
 				prototypeScope.setPath( &fullPath );
 				if( !scene->existsPlug()->getValue() )
@@ -228,7 +230,7 @@ PrimVarsMatchKey primVarsMatchKey( const IECoreScene::PrimitiveVariableMap &prim
 struct FlattenedPrototypeChunk
 {
 	std::vector<PrototypeLocation> locations;
-	std::vector<std::string> prototypeRoots;
+	std::vector<ScenePlug::ScenePath> prototypeRoots;
 	IECoreScene::PrimitiveVariableMap primVarOverrides;
 };
 
@@ -254,7 +256,7 @@ const IECore::InternedString g_sceneVisible( "scene:visible" );
 // Declare this function up top so we can call it recursively when processing nested instancers.
 FlattenedPrototype flattenedPrototype(
 	const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene,
-	const string &rootPath, const ScenePlug::ScenePath &fullRootPath
+	const ScenePlug::ScenePath &fullRootPath
 );
 
 // This data is needed during a flattening operation - the pointOffsets index from each instance into
@@ -263,7 +265,7 @@ FlattenedPrototype flattenedPrototype(
 struct FlatteningInfoChunk
 {
 	std::vector< std::unique_ptr<FlattenedPrototypeChunk > > flattenedPrototypes;
-	StringVectorDataPtr flattenedPrototypeRootsData = new StringVectorData;
+	std::vector< ScenePlug::ScenePath > flattenedPrototypeRoots;
 	vector<size_t> pointOffsets;
 	size_t numFlattenedPoints = 0;
 };
@@ -273,7 +275,7 @@ using FlatteningInfo = std::map< PrimVarsMatchKey, std::unique_ptr<FlatteningInf
 FlatteningInfo getFlatteningInfo(
 	const IECoreScene::PointInstancer *instancer,
 	const Private::RendererAlgo::RenderOptions &renderOptions,
-	const ScenePlug *scene
+	const ScenePlug *scene, const ScenePlug::ScenePath &instancerPath
 )
 {
 	FlatteningInfo results;
@@ -290,7 +292,6 @@ FlatteningInfo getFlatteningInfo(
 	// with non-empty objects.
 	std::vector< FlattenedPrototype > flattenedPrototypes( prototypePaths.size() );
 
-	const auto &currentPath = Context::current()->get<ScenePlug::ScenePath>( ScenePlug::scenePathContextName );
 	const ThreadState &threadState = ThreadState::current();
 	tbb::task_group_context taskGroupContext( tbb::task_group_context::isolated );
 
@@ -304,18 +305,18 @@ FlatteningInfo getFlatteningInfo(
 
 			for( size_t prototypeIndex = r.begin(); prototypeIndex != r.end(); ++prototypeIndex )
 			{
-				auto fullPath = GafferScene::Private::PointInstancerAlgo::fullPrototypePath( prototypePaths[prototypeIndex], currentPath );
+				auto fullPath = GafferScene::Private::PointInstancerAlgo::fullPrototypePath( prototypePaths[prototypeIndex], instancerPath );
 				prototypeScope.setPath( &fullPath );
 				if( !scene->existsPlug()->getValue() )
 				{
 					IECore::msg(
 						IECore::Msg::Warning, "PointInstancer", "Prototype `{}` does not exist for instancer `{}`.",
-						ScenePlug::pathToString( fullPath ), ScenePlug::pathToString( currentPath )
+						ScenePlug::pathToString( fullPath ), ScenePlug::pathToString( instancerPath )
 					);
 					continue;
 				}
 
-				flattenedPrototypes[prototypeIndex] = flattenedPrototype( renderOptions, scene, prototypePaths[prototypeIndex], fullPath );
+				flattenedPrototypes[prototypeIndex] = flattenedPrototype( renderOptions, scene, fullPath );
 			}
 
 		},
@@ -344,7 +345,7 @@ FlatteningInfo getFlatteningInfo(
 		FlatteningInfoChunk *curResult = results.try_emplace( curVarSetKey, std::make_unique<FlatteningInfoChunk>() ).first->second.get();
 
 		curResult->flattenedPrototypes.reserve( flattenedPrototypes.size() );
-		std::vector<string> &curFlattenedPrototypeRoots = curResult->flattenedPrototypeRootsData->writable();
+		std::vector<ScenePlug::ScenePath> &curFlattenedPrototypeRoots = curResult->flattenedPrototypeRoots;
 
 		// Combine prototype roots into global list
 		for( auto &flattenedPrototypesForVars : flattenedPrototypes )
@@ -672,9 +673,9 @@ void fillPrimVars(
 	}
 }
 
-std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( const IECoreScene::PointInstancer *instancer, const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene, const string &rootPath, const ScenePlug::ScenePath &fullRootPath )
+std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( const IECoreScene::PointInstancer *instancer, const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene, const ScenePlug::ScenePath &instancerPath )
 {
-	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene );
+	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene, instancerPath );
 
 	std::vector< std::unique_ptr<FlattenedPrototypeChunk> > results;
 	for( auto &[ key, flatteningPtr ] : flatteningInfo )
@@ -684,7 +685,7 @@ std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( 
 
 		// \todo : If we were clever, we could probably avoid a copy of these prototype roots - but it's probably
 		// not the most crucial thing, and this is simpler.
-		result->prototypeRoots = flattening.flattenedPrototypeRootsData->readable();
+		result->prototypeRoots = flattening.flattenedPrototypeRoots;
 
 		result->locations.resize( flattening.numFlattenedPoints );
 
@@ -747,19 +748,18 @@ std::vector<std::unique_ptr<FlattenedPrototypeChunk>> flattenedNestedInstancer( 
 
 FlattenedPrototype flattenedPrototype(
 	const Private::RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene,
-	const string &rootPath, const ScenePlug::ScenePath &fullRootPath
+	const ScenePlug::ScenePath &fullRootPath
 )
 {
 	std::mutex resultMutex;
 	struct LocationResult
 	{
-		std::string path;
+		ScenePlug::ScenePath path;
 		Imath::M44f transform;
 		std::unique_ptr<FlattenedPrototypeChunk> nestedInstancer;
 	};
 
 	std::vector<LocationResult> intermediateResult;
-
 
 	auto locationFunctor = [&]( const ScenePlug *scene, const ScenePlug::ScenePath &path ) {
 
@@ -794,23 +794,16 @@ FlattenedPrototype flattenedPrototype(
 			return true;
 		}
 
-		ScenePlug::ScenePath relativePath( path.begin() + fullRootPath.size(), path.end() );
-
 		M44f flatTrans = flattenedTransform( scene, path, fullRootPath.size() );
 
 		if( const IECoreScene::PointInstancer *nestedInstancer = runTimeCast<const IECoreScene::PointInstancer>( o.get() ) )
 		{
 			std::vector< std::unique_ptr<FlattenedPrototypeChunk> > nestedSections = flattenedNestedInstancer(
-				nestedInstancer, renderOptions, scene, rootPath, fullRootPath
+				nestedInstancer, renderOptions, scene, path
 			);
 
 			for( auto &nested : nestedSections )
 			{
-				for( std::string &root : nested->prototypeRoots )
-				{
-					root = rootPath + ScenePlug::pathToString( relativePath ) + "/" + root;
-				}
-
 				for( PrototypeLocation &i : nested->locations )
 				{
 					i.transform = i.transform * flatTrans;
@@ -822,7 +815,9 @@ FlattenedPrototype flattenedPrototype(
 			for( auto &nested : nestedSections )
 			{
 				intermediateResult.push_back( {
-					relativePath.size() ? rootPath + ScenePlug::pathToString( relativePath ) : rootPath,
+					// This path isn't used for nested instancers, but we still need to set it to ensure
+					// the sort can make the ordering consistent.
+					path,
 					M44f(),
 					std::move( nested )
 				} );
@@ -833,7 +828,7 @@ FlattenedPrototype flattenedPrototype(
 
 		std::lock_guard resultLock( resultMutex );
 		intermediateResult.push_back( {
-			relativePath.size() ? rootPath + ScenePlug::pathToString( relativePath ) : rootPath,
+			path,
 			flatTrans,
 			nullptr
 		} );
@@ -859,7 +854,15 @@ FlattenedPrototype flattenedPrototype(
 	std::sort(
 		intermediateResult.begin(), intermediateResult.end(),
 		[]( const LocationResult& a , const LocationResult& b ) {
-			return a.path < b.path;
+			int l = std::min( a.path.size(), b.path.size() );
+			for( int i = 0; i < l; i++ )
+			{
+				if( a.path[i] != b.path[i] )
+				{
+					return a.path[i].string() < b.path[i].string();
+				}
+			}
+			return a.path.size() < b.path.size();
 		}
 	);
 
@@ -1097,7 +1100,10 @@ IECoreScene::PointInstancerPtr mergePointInstancers( IECoreScene::PointInstancer
 
 std::map<IECore::MurmurHash,IECoreScene::PointInstancerPtr> Private::PointInstancerAlgo::flatten( const IECoreScene::PointInstancer *instancer, const RendererAlgo::RenderOptions &renderOptions, const ScenePlug *scene )
 {
-	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene );
+	// \todo - kinda feels like this might be clearer if it was an argument?
+	const auto &currentPath = Context::current()->get<ScenePlug::ScenePath>( ScenePlug::scenePathContextName );
+
+	FlatteningInfo flatteningInfo = getFlatteningInfo( instancer, renderOptions, scene, currentPath );
 
 	if( !flatteningInfo.size() )
 	{
@@ -1115,7 +1121,23 @@ std::map<IECore::MurmurHash,IECoreScene::PointInstancerPtr> Private::PointInstan
 		}
 
 		PointInstancerPtr result = new PointInstancer( flattening.numFlattenedPoints );
-		result->setPrototypes( flattening.flattenedPrototypeRootsData );
+
+		// \todo : Converting these ScenePaths to strings is pointless waste - these flattened
+		// PointInstancers cannot be interpreted as regular PointInstancers ( this would result in
+		// doubled up transforms ), they must be passed to PointInstancerAlgo::prototypes().
+		// prototypes() requires ScenePaths not strings - converting to strings and then back to
+		// ScenePaths is just a waste of time, but we're keeping it for now to avoid changing the
+		// API.
+		IECore::StringVectorDataPtr stringFlattenedPrototypesData = new IECore::StringVectorData();
+		auto &stringFlattenedPrototypes = stringFlattenedPrototypesData->writable();
+		stringFlattenedPrototypes.reserve( flattening.flattenedPrototypeRoots.size() );
+
+		for( const ScenePlug::ScenePath &p : flattening.flattenedPrototypeRoots )
+		{
+			stringFlattenedPrototypes.push_back( ScenePlug::pathToString( p ) );
+		}
+
+		result->setPrototypes( stringFlattenedPrototypesData );
 
 		IntVectorDataPtr flattenedPrototypeIndicesData = new IntVectorData;
 		result->setPrototypeIndex( flattenedPrototypeIndicesData );

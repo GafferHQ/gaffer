@@ -247,7 +247,9 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			):
 				continue
 
-			prototype = path + "/" + pointInstancer.getPrototypes()[ protoIndex ]
+			prototype = pointInstancer.getPrototypes()[ protoIndex ]
+			if prototype[0] != "/":
+				prototype = path + "/" + prototype
 
 			attributes = {}
 			for attrName, primVar in pointInstancer.instanceAttributes().items():
@@ -375,11 +377,11 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual(
 				list( flattened["prototypeRoots"].data ),
 				[
-					"prototypes/prototype1/cube",
-					"prototypes/prototype1/plane",
-					"prototypes/prototype1/sphere",
-					"prototypes/prototype2/cube",
-					"prototypes/prototype2/sphere",
+					"/instancer/prototypes/prototype1/cube",
+					"/instancer/prototypes/prototype1/plane",
+					"/instancer/prototypes/prototype1/sphere",
+					"/instancer/prototypes/prototype2/cube",
+					"/instancer/prototypes/prototype2/sphere",
 				]
 			)
 
@@ -495,7 +497,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 						self.assertEqual(
 							list( next( iter( flattened.values() ) ).getPrototypes() ),
 							[
-								"prototype/sphere",
+								"/instancer/prototype/sphere",
 							]
 						)
 						self.assertEqual(
@@ -582,7 +584,10 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual( flattened.numPoints, 2 )
 			self.assertEqual( list( flattened.getPosition() ), [ imath.V3f( 0 ), imath.V3f( 1, 0, 0 ) ] )
 			self.assertEqual( list( flattened.getPrototypeIndex() ), [ 0, 1 ] )
-			self.assertEqual( list( flattened.getPrototypes() ), [ "prototype/cube", "prototype/plane" ] )
+			self.assertEqual(
+				list( flattened.getPrototypes() ),
+				[ "/instancer/prototype/cube", "/instancer/prototype/plane" ]
+			)
 
 		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
@@ -651,7 +656,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual( flattened.numPoints, 1 )
 			self.assertEqual(
 				list( flattened["prototypeRoots"].data ),
-				[ "prototypes/sphere" ]
+				[ "/instancer/prototypes/sphere" ]
 			)
 
 		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
@@ -694,7 +699,7 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual( flattened.numPoints, 1 )
 			self.assertEqual(
 				list( flattened["prototypeRoots"].data ),
-				[ "prototypes/sphere" ]
+				[ "/instancer/prototypes/sphere" ]
 			)
 
 			self.assertEqual(
@@ -1295,6 +1300,98 @@ class PointInstancerAlgoTest( GafferSceneTest.SceneTestCase ) :
 				( 0, 0 ), ( 0, 0 ), ( 0, 0 ), ( 0, 0 )
 			] ], IECore.GeometricData.Interpretation.Point
 		) )
+
+	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
+	def testNestedAbsolutePath( self ) :
+
+		prototype = GafferScene.Cube()
+		prototype["dimensions"].setValue( imath.V3f( 0.5, 0.25, 0.25 ) )
+
+		altPrototype = GafferScene.Cube()
+		altPrototype["name"].setValue( "altPrototype" )
+		altPrototype["dimensions"].setValue( imath.V3f( 1, 2, 3 ) )
+
+		nestedPointInstancer = IECoreScene.PointInstancer( 1 )
+		nestedPointInstancer.setPosition( IECore.V3fVectorData( [ imath.V3f( 1, 2, 3 ) ] ) )
+		nestedPointInstancer.setPrototypes( IECore.StringVectorData( [ "cube" ] ) )
+		nestedPointInstancer.setPrototypeIndex( IECore.IntVectorData( [ 0 ] ) )
+
+		nestedPointInstancerNode = GafferScene.ObjectToScene()
+		nestedPointInstancerNode["object"].setValue( nestedPointInstancer )
+		nestedPointInstancerNode["name"].setValue( "nestedInstancer" )
+
+		nestedParent = GafferScene.Parent()
+		nestedParent["in"].setInput( nestedPointInstancerNode["out"] )
+		nestedParent["children"][0].setInput( prototype["out"] )
+		nestedParent["parent"].setValue( "/nestedInstancer" )
+
+		pointInstancer = IECoreScene.PointInstancer( 1 )
+		pointInstancer.setPosition( IECore.V3fVectorData( [ imath.V3f( 1, 2, 3 ) ] ) )
+		pointInstancer.setPrototypes( IECore.StringVectorData( [ "nestedInstancer" ] ) )
+		pointInstancer.setPrototypeIndex( IECore.IntVectorData( [ 0 ] ) )
+
+		pointInstancerNode = GafferScene.ObjectToScene()
+		pointInstancerNode["object"].setValue( pointInstancer )
+		pointInstancerNode["name"].setValue( "instancer" )
+
+		parent = GafferScene.Parent()
+		parent["in"].setInput( pointInstancerNode["out"] )
+		parent["children"][0].setInput( nestedParent["out"] )
+		parent["children"][1].setInput( altPrototype["out"] )
+		parent["parent"].setValue( "/instancer" )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual(
+			list( next( iter( flattened.values() ) ).getPrototypes() ),
+			[ '/instancer/nestedInstancer/cube' ]
+		)
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+		# Use a prototype from the top level that isn't within the nested instancer
+		nestedPointInstancer.setPrototypes( IECore.StringVectorData( [ "/instancer/altPrototype" ] ) )
+		nestedPointInstancerNode["object"].setValue( nestedPointInstancer )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual(
+			list( next( iter( flattened.values() ) ).getPrototypes() ),
+			[ '/instancer/altPrototype' ]
+		)
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
+
+		# Using absolute paths at the top level works too
+		pointInstancer.setPrototypes( IECore.StringVectorData( [ "/instancer/nestedInstancer" ] ) )
+		pointInstancerNode["object"].setValue( pointInstancer )
+
+		with Gaffer.Context() as context :
+
+			context["scene:path"] = GafferScene.ScenePlug.stringToPath( "/instancer" )
+
+			flattened = GafferScene.Private.PointInstancerAlgo.flatten(
+				parent["out"].object( "/instancer" ), GafferScene.Private.RendererAlgo.RenderOptions(),
+				parent["out"]
+			)
+
+		self.assertEqual(
+			list( next( iter( flattened.values() ) ).getPrototypes() ),
+			[ '/instancer/altPrototype' ]
+		)
+		self.assertMatchesNaiveFlatten( parent["out"], "/instancer" )
 
 	@GafferTest.TestRunner.CategorisedTestMethod( { "pointInstancer" } )
 	def testFlattenComplexTransforms( self ) :
