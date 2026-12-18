@@ -25,7 +25,9 @@ Build
 Features
 --------
 
-- PointInstancerAlgo : Added support for rendering PointInstancers nested inside PointInstancers.
+- PointInstancerAlgo :
+  - Added support for rendering PointInstancers nested inside PointInstancers.
+  - Added support for motion blur within prototypes.
 
 1.7.8.0 (relative to 1.7.7.0)
 =======

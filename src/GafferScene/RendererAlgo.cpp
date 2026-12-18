@@ -456,6 +456,195 @@ InternedString g_deformationBlurSegmentsAttributeName( "gaffer:deformationBlurSe
 BoolDataPtr g_true = new BoolData( true );
 BoolDataPtr g_false = new BoolData( false );
 
+IECore::MurmurHash objectSampleHash( const Gaffer::ObjectPlug *objectPlug, const bool isPointInstancer )
+{
+	IECore::MurmurHash result = objectPlug->hash();
+
+	if( isPointInstancer )
+	{
+		result.append(
+			GafferScene::Private::PointInstancerAlgo::prototypesHash( objectPlug->parent<const ScenePlug>() )
+		);
+	}
+
+	return result;
+}
+
+std::optional<GafferScene::Private::RendererAlgo::SampledObject> objectSamplesInternal(
+	const Gaffer::ObjectPlug *objectPlug,
+	const IECoreScenePreview::Renderer::SampleTimes &sampleTimes,
+	GafferScene::Private::RendererAlgo::ObjectHash *hash,
+	const bool isPointInstancer
+)
+{
+	IECoreScenePreview::Renderer::Samples<IECore::MurmurHash> sampleHashes;
+	if( !sampleTimes.size() )
+	{
+		sampleHashes.push_back( objectSampleHash( objectPlug, isPointInstancer ) );
+	}
+	else
+	{
+		const Context *frameContext = Context::current();
+		Context::EditableScope timeContext( frameContext );
+
+		bool moving = false;
+		sampleHashes.reserve( sampleTimes.size() );
+		for( const float sampleTime : sampleTimes )
+		{
+			timeContext.setFrame( sampleTime );
+
+			const MurmurHash objectHash = objectSampleHash( objectPlug, isPointInstancer );
+			if( !moving && !sampleHashes.empty() && objectHash != sampleHashes.front() )
+			{
+				moving = true;
+			}
+			sampleHashes.push_back( objectHash );
+		}
+
+		if( !moving )
+		{
+			sampleHashes.resize( 1 );
+		}
+	}
+
+	IECore::MurmurHash combinedHash;
+	if( hash )
+	{
+		if( sampleHashes.size() == 1 )
+		{
+			combinedHash = sampleHashes[0];
+		}
+		else
+		{
+			for( const IECore::MurmurHash &h : sampleHashes )
+			{
+				combinedHash.append( h );
+			}
+		}
+
+		if( combinedHash == hash->value )
+		{
+			return std::nullopt;
+		}
+	}
+
+	GafferScene::Private::RendererAlgo::SampledObject result;
+
+	if( sampleHashes.size() == 1 )
+	{
+		// Static case
+		ConstObjectPtr object;
+		float sampleTime;
+		if( !sampleTimes.size() )
+		{
+			// No shutter, just hash on frame
+			object = objectPlug->getValue( &sampleHashes[0]);
+			sampleTime = Context::current()->getFrame();
+		}
+		else
+		{
+			// We have a shutter, but all the samples hash the same, so just evaluate one
+			Context::EditableScope timeContext( Context::current() );
+			timeContext.setFrame( sampleTimes[0] );
+			object = objectPlug->getValue( &sampleHashes[0]);
+			sampleTime = sampleTimes[0];
+		}
+
+		if( !isPointInstancer && runTimeCast<const PointInstancer>( object.get() ) )
+		{
+			// Point instancers use special hashing - since we didn't know yet this was
+			// actually a PointInstancer, we need to start this function over with correct
+			// value of isPointInstancer
+			return objectSamplesInternal( objectPlug, sampleTimes, hash, true );
+		}
+		else if(
+			runTimeCast<const VisibleRenderable>( object.get() ) ||
+			runTimeCast<const Camera>( object.get() ) ||
+			runTimeCast<const CoordinateSystem>( object.get() )
+		)
+		{
+			result.samples.push_back( object.get() );
+			result.sampleTimes.push_back( sampleTime );
+		}
+	}
+	else
+	{
+		// Motion case
+		const Context *frameContext = Context::current();
+		Context::EditableScope timeContext( frameContext );
+
+		result.samples.reserve( sampleTimes.size() );
+		for( size_t i = 0; i < sampleTimes.size(); i++ )
+		{
+			timeContext.setFrame( sampleTimes[i] );
+
+			ConstObjectPtr object = objectPlug->getValue( &sampleHashes[i] );
+
+			if( !isPointInstancer && runTimeCast<const PointInstancer>( object.get() ) )
+			{
+				// Point instancers use special hashing - since we didn't know yet this was
+				// actually a PointInstancer, we need to start this function over with correct
+				// value of isPointInstancer
+				return objectSamplesInternal( objectPlug, sampleTimes, hash, true );
+			}
+			else if(
+				runTimeCast<const Primitive>( object.get() ) ||
+				runTimeCast<const Camera>( object.get() )
+			)
+			{
+				result.samples.push_back( object.get() );
+				result.sampleTimes.push_back( sampleTimes[i] );
+			}
+			else if(
+				runTimeCast<const VisibleRenderable>( object.get() ) ||
+				runTimeCast<const CoordinateSystem>( object.get() )
+			)
+			{
+				// We can't motion blur these chappies, so just take the one
+				// sample. This must be at the frame time rather than shutter
+				// open time so that non-interpolable objects appear in the right
+				// position relative to non-blurred objects.
+				Context::Scope frameScope( frameContext );
+
+				// Use the hash from the shutter samples. This is technically incorrect, since we are going
+				// to evaluate the object on-frame, and the on-frame sample may not have been included in the
+				// sample times - but it does mean the hash will match if we are called again without the object
+				// changing. We're seeing a 2X speedup from this, so we've decided it's worthwhile.
+				//
+				// The user facing inconsistency is that we should update whenever the on-frame data
+				// we are using changes, but if the user changes the on-frame result, while keeping the data
+				// the same at the shutter samples ( using an odd number of segments with a centered shutter,
+				// so the shutter samples don't include the on-frame time ), then we would fail to update
+				// until the render is restarted. It seems quite unlikely a user will ever actually do this
+				// ( in any normal operation, when you change something, you change it for a frame or more
+				// at a time )
+				if( hash )
+				{
+					hash->value = combinedHash;
+					hash->isPointInstancer = false;
+				}
+
+				return objectSamplesInternal( objectPlug, {}, nullptr, false );
+			}
+			else
+			{
+				// We don't even know what these chappies are, so
+				// don't take any samples at all.
+				break;
+			}
+		}
+	}
+
+	if( hash )
+	{
+		hash->value = combinedHash;
+		hash->isPointInstancer = isPointInstancer;
+	}
+
+	return result;
+}
+
+
 } // namespace
 
 namespace GafferScene
@@ -765,175 +954,8 @@ std::optional<SampledTransform> transformSamples( const M44fPlug *transformPlug,
 
 std::optional<SampledObject> objectSamples( const Gaffer::ObjectPlug *objectPlug, const IECoreScenePreview::Renderer::SampleTimes &sampleTimes, ObjectHash *hash )
 {
-	IECoreScenePreview::Renderer::Samples<IECore::MurmurHash> sampleHashes;
-	if( !sampleTimes.size() )
-	{
-		sampleHashes.push_back( objectPlug->hash() );
-	}
-	else
-	{
-		const Context *frameContext = Context::current();
-		Context::EditableScope timeContext( frameContext );
-
-		bool moving = false;
-		sampleHashes.reserve( sampleTimes.size() );
-		for( const float sampleTime : sampleTimes )
-		{
-			timeContext.setFrame( sampleTime );
-
-			const MurmurHash objectHash = objectPlug->hash();
-			if( !moving && !sampleHashes.empty() && objectHash != sampleHashes.front() )
-			{
-				moving = true;
-			}
-			sampleHashes.push_back( objectHash );
-		}
-
-		if( !moving )
-		{
-			sampleHashes.resize( 1 );
-		}
-	}
-
-	IECore::MurmurHash combinedHash;
-	if( hash )
-	{
-		if( sampleHashes.size() == 1 )
-		{
-			combinedHash = sampleHashes[0];
-		}
-		else
-		{
-			for( const IECore::MurmurHash &h : sampleHashes )
-			{
-				combinedHash.append( h );
-			}
-		}
-
-		if( hash->isPointInstancer )
-		{
-			combinedHash.append( PointInstancerAlgo::prototypesHash( objectPlug->parent<ScenePlug>() ) );
-		}
-
-		if( combinedHash == hash->value )
-		{
-			return std::nullopt;
-		}
-	}
-
-	SampledObject result;
-
-	if( sampleHashes.size() == 1 )
-	{
-		// Static case
-		ConstObjectPtr object;
-		float sampleTime;
-		if( !sampleTimes.size() )
-		{
-			// No shutter, just hash on frame
-			object = objectPlug->getValue( &sampleHashes[0]);
-			sampleTime = Context::current()->getFrame();
-		}
-		else
-		{
-			// We have a shutter, but all the samples hash the same, so just evaluate one
-			Context::EditableScope timeContext( Context::current() );
-			timeContext.setFrame( sampleTimes[0] );
-			object = objectPlug->getValue( &sampleHashes[0]);
-			sampleTime = sampleTimes[0];
-		}
-
-		if(
-			runTimeCast<const VisibleRenderable>( object.get() ) ||
-			runTimeCast<const Camera>( object.get() ) ||
-			runTimeCast<const CoordinateSystem>( object.get() )
-		)
-		{
-			result.samples.push_back( object.get() );
-			result.sampleTimes.push_back( sampleTime );
-		}
-	}
-	else
-	{
-		// Motion case
-		const Context *frameContext = Context::current();
-		Context::EditableScope timeContext( frameContext );
-
-		result.samples.reserve( sampleTimes.size() );
-		for( size_t i = 0; i < sampleTimes.size(); i++ )
-		{
-			timeContext.setFrame( sampleTimes[i] );
-
-			ConstObjectPtr object = objectPlug->getValue( &sampleHashes[i] );
-
-			if(
-				runTimeCast<const Primitive>( object.get() ) ||
-				runTimeCast<const Camera>( object.get() )
-			)
-			{
-				result.samples.push_back( object.get() );
-				result.sampleTimes.push_back( sampleTimes[i] );
-			}
-			else if(
-				runTimeCast<const VisibleRenderable>( object.get() ) ||
-				runTimeCast<const CoordinateSystem>( object.get() )
-			)
-			{
-				// We can't motion blur these chappies, so just take the one
-				// sample. This must be at the frame time rather than shutter
-				// open time so that non-interpolable objects appear in the right
-				// position relative to non-blurred objects.
-				Context::Scope frameScope( frameContext );
-
-				// Use the hash from the shutter samples. This is technically incorrect, since we are going
-				// to evaluate the object on-frame, and the on-frame sample may not have been included in the
-				// sample times - but it does mean the hash will match if we are called again without the object
-				// changing. We're seeing a 2X speedup from this, so we've decided it's worthwhile.
-				//
-				// The user facing inconsistency is that we should update whenever the on-frame data
-				// we are using changes, but if the user changes the on-frame result, while keeping the data
-				// the same at the shutter samples ( using an odd number of segments with a centered shutter,
-				// so the shutter samples don't include the on-frame time ), then we would fail to update
-				// until the render is restarted. It seems quite unlikely a user will ever actually do this
-				// ( in any normal operation, when you change something, you change it for a frame or more
-				// at a time )
-				if( hash )
-				{
-					hash->value = combinedHash;
-					hash->isPointInstancer = false;
-				}
-
-				return objectSamples( objectPlug, {} );
-			}
-			else
-			{
-				// We don't even know what these chappies are, so
-				// don't take any samples at all.
-				break;
-			}
-		}
-	}
-
-	if( hash )
-	{
-		hash->value = combinedHash;
-		const bool isPointInstancer = result.samples.size() && result.samples[0]->isInstanceOf( PointInstancer::staticTypeId() );
-		if( isPointInstancer )
-		{
-			if( !hash->isPointInstancer )
-			{
-				// Hash was either uninitialised, or we didn't find a PointInstancer last time round.
-				hash->value.append( PointInstancerAlgo::prototypesHash( objectPlug->parent<ScenePlug>() ) );
-			}
-			else
-			{
-				// We already applied the `prototypesHash` above, when testing for early return.
-			}
-		}
-		hash->isPointInstancer = isPointInstancer;
-	}
-
-	return result;
+	const bool expectPointInstancer = hash && hash->isPointInstancer;
+	return objectSamplesInternal( objectPlug, sampleTimes, hash, expectPointInstancer );
 }
 
 IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string &name, const SampledObject &sampledObject, const IECoreScenePreview::Renderer::AttributesInterface *attributes, const RenderOptions &renderOptions, const ScenePlug *scene, IECoreScenePreview::Renderer *renderer )
@@ -956,7 +978,9 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 
 		std::vector< std::map< IECore::MurmurHash, IECoreScene::PointInstancerPtr >  > flattenedSamples;
 		flattenedSamples.reserve( samples.size() );
-		for( auto &sample : samples )
+
+		Context::EditableScope timeScope( Context::current() );
+		for( size_t i = 0; i < samples.size(); i++ )
 		{
 			// We flatten PointInstancers for several reasons :
 			//
@@ -971,7 +995,9 @@ IECoreScenePreview::Renderer::ObjectInterfacePtr outputObject( const std::string
 			//   or separate `proxy` and `render` geometry. Flattening this reduces to simple
 			//   single-primitive instancing without the overhead of additional hierarchy.
 
-			flattenedSamples.push_back( PointInstancerAlgo::flatten( sample.get(), renderOptions, scene ) );
+			timeScope.setFrame( sampledObject.sampleTimes[i] );
+
+			flattenedSamples.push_back( PointInstancerAlgo::flatten( samples[i].get(), renderOptions, scene ) );
 		}
 
 
