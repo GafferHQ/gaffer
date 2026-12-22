@@ -36,7 +36,7 @@
 
 #include "GafferOSL/ObjectProcessing.h"
 
-shader InFloat
+shader gfrInFloat
 [[
 	string gaffer_nodeMenu_category = "ObjectProcessing"
 ]]

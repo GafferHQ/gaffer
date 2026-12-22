@@ -35,7 +35,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader Normalize
+shader gfrNormalize
 [[
 	string gaffer_nodeMenu_category = "Maths"
 ]]

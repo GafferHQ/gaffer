@@ -36,7 +36,7 @@
 
 #include "GafferOSL/ObjectProcessing.h"
 
-shader InPoint
+shader gfrInPoint
 [[
 	string gaffer_nodeMenu_category = "ObjectProcessing"
 ]]

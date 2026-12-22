@@ -44,7 +44,7 @@
 #define CONDITION_GREATER_OR_EQUAL 4
 #define CONDITION_LESS_OR_EQUAL 5
 
-shader CompareFloat
+shader gfrCompareFloat
 [[
 	string gaffer_nodeMenu_category = "Utility",
 	string help = "Compare two floats, and output whether the comparison succeeded.  You will often want to plug the success value into a Switch or Mix node."

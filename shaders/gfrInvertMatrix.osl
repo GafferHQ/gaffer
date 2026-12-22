@@ -35,7 +35,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader InvertMatrix
+shader gfrInvertMatrix
 [[
 	string gaffer_nodeMenu_category = "Maths"
 ]]

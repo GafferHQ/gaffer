@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader MixVector
+shader gfrMixVector
 [[
 	string gaffer_nodeMenu_category = "Maths"
 ]]

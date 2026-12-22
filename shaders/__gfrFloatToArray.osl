@@ -36,7 +36,7 @@
 
 #include "GafferOSL/ArrayArgList.h"
 
-shader __FloatToArray
+shader __gfrFloatToArray
 (
 	float in0 = 0,
 	float in1 = 0,

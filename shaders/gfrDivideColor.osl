@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader DivideColor
+shader gfrDivideColor
 [[
 	string gaffer_nodeMenu_category = "Maths"
 ]]

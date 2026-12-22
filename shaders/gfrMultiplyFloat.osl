@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader MultiplyFloat
+shader gfrMultiplyFloat
 [[
 	string gaffer_nodeMenu_category = "Maths"
 ]]

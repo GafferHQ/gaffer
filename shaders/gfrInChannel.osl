@@ -36,7 +36,7 @@
 
 #include "GafferOSL/ImageProcessing.h"
 
-shader InChannel
+shader gfrInChannel
 [[
 	string gaffer_nodeMenu_category = "ImageProcessing"
 ]]

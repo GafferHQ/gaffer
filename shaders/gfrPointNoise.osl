@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader PointNoise
+shader gfrPointNoise
 [[
 	string gaffer_nodeMenu_category = "Pattern"
 ]]

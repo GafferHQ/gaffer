@@ -36,7 +36,7 @@
 
 #include "GafferOSL/Spline.h"
 
-shader FloatRamp
+shader gfrFloatRamp
 [[
 	string gaffer_nodeMenu_category = "Pattern"
 ]]

@@ -35,7 +35,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader CoordinateSystemMatrix
+shader gfrCoordinateSystemMatrix
 [[
 	string gaffer_nodeMenu_category = "Utility",
 	string help = "Returning a matrix transforming between different coordinate systems."

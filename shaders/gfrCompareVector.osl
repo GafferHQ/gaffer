@@ -40,7 +40,7 @@
 #define CONDITION_EQUAL 0
 #define CONDITION_NOT_EQUAL 1
 
-shader CompareVector
+shader gfrCompareVector
 [[
 	string gaffer_nodeMenu_category = "Utility",
 	string help = "Compare two colors, and output whether the comparison succeeded.  You will often want to plug the success value into a Switch or Mix node."

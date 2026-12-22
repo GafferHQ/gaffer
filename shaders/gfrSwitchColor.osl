@@ -35,7 +35,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader SwitchColor
+shader gfrSwitchColor
 [[
 	string gaffer_nodeMenu_category = "Utility"
 ]]

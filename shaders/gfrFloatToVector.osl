@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader FloatToVector
+shader gfrFloatToVector
 [[
 	string gaffer_nodeMenu_category = "Conversion"
 ]]

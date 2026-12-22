@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-shader OutImage
+shader gfrOutImage
 [[
 	string gaffer_nodeMenu_category = "ImageProcessing"
 ]]

@@ -42,7 +42,7 @@
 #define COMP_L 3
 #define COMP_AVE 4
 
-shader Luminance
+shader gfrLuminance
 [[
 	string gaffer_nodeMenu_category = "Utility"
 ]]
