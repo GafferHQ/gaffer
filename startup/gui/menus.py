@@ -482,7 +482,9 @@ if moduleSearchPath.find( "GafferOSL" ) :
 		os.environ["OSL_SHADER_PATHS"].split( os.path.pathsep ),
 		[ "oso" ],
 		__shaderNodeCreator,
-		searchTextPrefix = "osl",
+		# Omit shaders in directories prefixed with "__" from the menu
+		matchExpression = re.compile( "^(?!__)" ),
+		searchTextPrefix = "osl"
 	)
 
 	nodeMenu.append( "/OSL/Code", GafferOSL.OSLCode, searchText = "OSLCode" )
