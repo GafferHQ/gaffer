@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader CrossProduct
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	vector a = 0,
 	vector b = 0,

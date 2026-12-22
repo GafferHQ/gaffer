@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader RemapFloat
+[[
+	string gaffer_nodeMenu_category = "Utility"
+]]
 (
 	float in = 0,
 	float minIn = 0,

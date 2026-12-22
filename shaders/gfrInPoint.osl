@@ -37,6 +37,9 @@
 #include "GafferOSL/ObjectProcessing.h"
 
 shader InPoint
+[[
+	string gaffer_nodeMenu_category = "ObjectProcessing"
+]]
 (
 	string name = "P",
 	point defaultValue = 0,

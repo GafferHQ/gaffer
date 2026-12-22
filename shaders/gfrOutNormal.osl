@@ -37,6 +37,9 @@
 #include "GafferOSL/ObjectProcessing.h"
 
 shader OutNormal
+[[
+	string gaffer_nodeMenu_category = "ObjectProcessing"
+]]
 (
 	string name = "N",
 	normal value = 0,

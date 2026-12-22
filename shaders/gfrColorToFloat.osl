@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader ColorToFloat
+[[
+	string gaffer_nodeMenu_category = "Conversion"
+]]
 (
 	color c = 0,
 	output float r = 0,

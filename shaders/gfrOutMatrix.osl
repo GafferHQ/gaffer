@@ -37,6 +37,9 @@
 #include "GafferOSL/ObjectProcessing.h"
 
 shader OutMatrix
+[[
+	string gaffer_nodeMenu_category = "ObjectProcessing"
+]]
 (
 	string name = "transform",
 	matrix value = 1,

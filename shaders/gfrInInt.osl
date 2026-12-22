@@ -37,6 +37,9 @@
 #include "GafferOSL/ObjectProcessing.h"
 
 shader InInt
+[[
+	string gaffer_nodeMenu_category = "ObjectProcessing"
+]]
 (
 	string name = "shading:index",
 	int defaultValue = 0,

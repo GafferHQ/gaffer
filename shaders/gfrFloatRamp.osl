@@ -37,6 +37,9 @@
 #include "GafferOSL/Spline.h"
 
 shader FloatRamp
+[[
+	string gaffer_nodeMenu_category = "Pattern"
+]]
 (
 
 	float rampPositions[] = { 0, 0, 1, 1 },

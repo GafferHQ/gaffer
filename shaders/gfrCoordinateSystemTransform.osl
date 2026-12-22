@@ -37,6 +37,7 @@
 
 shader CoordinateSystemTransform
 [[
+	string gaffer_nodeMenu_category = "Utility",
 	string help = "Transform points, vectors and normals between different coordinate systems."
 ]]
 (

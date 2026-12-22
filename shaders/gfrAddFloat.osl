@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader AddFloat
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	float a = 0,
 	float b = 0,

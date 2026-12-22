@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader DivideFloat
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	float a = 1,
 	float b = 1,

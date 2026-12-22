@@ -42,6 +42,7 @@
 
 shader CompareVector
 [[
+	string gaffer_nodeMenu_category = "Utility",
 	string help = "Compare two colors, and output whether the comparison succeeded.  You will often want to plug the success value into a Switch or Mix node."
 ]]
 (

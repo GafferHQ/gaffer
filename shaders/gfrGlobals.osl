@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader Globals
+[[
+	string gaffer_nodeMenu_category = "Utility"
+]]
 (
 	output point globalP = 0,
 	output normal globalN = 0,

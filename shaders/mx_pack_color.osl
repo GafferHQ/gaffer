@@ -5,6 +5,9 @@
 // `ArnoldRenderTest.testOSLShaders()`.
 /// \todo Remove once the Arnold bug is fixed.
 shader mx_pack_color
+[[
+	string gaffer_nodeMenu_category = "MaterialX"
+]]
 (
 	float in1 = 0,
 	float in2 = 0,

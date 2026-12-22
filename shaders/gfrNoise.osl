@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader Noise
+[[
+	string gaffer_nodeMenu_category = "Pattern"
+]]
 (
 	string type = "uperlin" [[
 		string help = "The type of noise. See OSL documentation for more details.",

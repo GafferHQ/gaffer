@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader MatrixTransform
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	point p = 0,
 	string inputType = "point" [[

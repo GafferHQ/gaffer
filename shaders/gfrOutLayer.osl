@@ -37,6 +37,9 @@
 #include "GafferOSL/ImageProcessing.h"
 
 shader OutLayer
+[[
+	string gaffer_nodeMenu_category = "ImageProcessing"
+]]
 (
 	string layerName = "",
 	color layerColor = 0,

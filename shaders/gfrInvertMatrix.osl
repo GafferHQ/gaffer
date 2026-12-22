@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader InvertMatrix
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	matrix in = 1,
 	output matrix out = 0 [[ string correspondingInput = "in" ]]

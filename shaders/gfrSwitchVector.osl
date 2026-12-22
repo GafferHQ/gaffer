@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader SwitchVector
+[[
+	string gaffer_nodeMenu_category = "Utility"
+]]
 (
 	int index = 0,
 	vector input0 = 0,

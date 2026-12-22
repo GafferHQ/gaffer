@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader VectorToColor
+[[
+	string gaffer_nodeMenu_category = "Conversion"
+]]
 (
 	vector vec = 0,
 	output color c = 0

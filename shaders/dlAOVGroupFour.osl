@@ -4,7 +4,11 @@
 	is set to a single empty string,. which is ignored in the shader. The AOV
 	value arrays default value is set to a single value for the same reason.
 */
-shader dlAOVGroupFour(
+shader dlAOVGroupFour
+[[
+	string gaffer_nodeMenu_category = "3delight"
+]]
+(
 	color colorAOVValuesA = color( 0, 0, 0),
 	string colorAOVNamesA = "",
 	color colorAOVValuesB = color( 0, 0, 0),
@@ -23,11 +27,10 @@ shader dlAOVGroupFour(
 		string label = "Visible in Refractions",
 		string widget = "checkBox" ]],
 	output closure color outColor = 0
-	)
+)
 {
 	color colorAOVValues[4] = { colorAOVValuesA, colorAOVValuesB, colorAOVValuesC, colorAOVValuesD };
 	string colorAOVNames[4] = { colorAOVNamesA, colorAOVNamesB, colorAOVNamesC, colorAOVNamesD };
-	
 	if(
 		raytype("camera") ||
 		(raytype("refraction") && visible_in_refractions) ||

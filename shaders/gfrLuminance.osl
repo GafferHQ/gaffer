@@ -43,6 +43,9 @@
 #define COMP_AVE 4
 
 shader Luminance
+[[
+	string gaffer_nodeMenu_category = "Utility"
+]]
 (
 	color input = 0,
 	int mode = COMP_AVE [[

@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader OutImage
+[[
+	string gaffer_nodeMenu_category = "ImageProcessing"
+]]
 (
 	closure color in0 = 0,
 	closure color in1 = 0,

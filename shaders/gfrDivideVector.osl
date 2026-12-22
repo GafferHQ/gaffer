@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader DivideVector
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	vector a = 1,
 	vector b = 1,

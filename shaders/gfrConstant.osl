@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 surface Constant
+[[
+	string gaffer_nodeMenu_category = "Surface"
+]]
 (
 	color Cs = 1,
 	// Arnold doesn't support assignment to `Ci`, even though that's the

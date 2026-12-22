@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader DivideColor
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	color a = 1,
 	color b = 1,

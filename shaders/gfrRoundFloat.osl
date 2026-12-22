@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader RoundFloat
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	string mode = "round" [[
 		string widget = "popup",

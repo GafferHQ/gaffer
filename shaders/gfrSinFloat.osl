@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader SinFloat
+[[
+	string gaffer_nodeMenu_category = "Maths"
+]]
 (
 	float a = 0,
 	output float out = 0 [[ string correspondingInput = "a" ]]

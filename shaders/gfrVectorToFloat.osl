@@ -35,6 +35,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader VectorToFloat
+[[
+	string gaffer_nodeMenu_category = "Conversion"
+]]
 (
 	vector p = 0,
 	output float x = 0,

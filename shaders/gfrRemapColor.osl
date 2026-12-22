@@ -36,6 +36,9 @@
 //////////////////////////////////////////////////////////////////////////
 
 shader RemapColor
+[[
+	string gaffer_nodeMenu_category = "Utility"
+]]
 (
 	color in = 0,
 	color minIn = 0,

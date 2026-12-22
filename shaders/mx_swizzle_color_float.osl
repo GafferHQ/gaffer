@@ -10,7 +10,11 @@
 // > which looped over each character of `channels` and used `substr()` to extract it _even though it
 // > only actually used `channels[0]`_. This makes our implementation capable of being run on the GPU
 // > in Arnold, whereas the original was not.
-shader mx_swizzle_color_float(
+shader mx_swizzle_color_float
+[[
+	string gaffer_nodeMenu_category = "MaterialX"
+]]
+(
 	color in = 0,
 	string channels = "rgb",
 	output float out = 0
