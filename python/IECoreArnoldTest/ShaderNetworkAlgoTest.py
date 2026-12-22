@@ -2004,11 +2004,15 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 
 	def testUSDConformantOSLRampParameter( self ) :
 
+		# This test used to test that this shader worked after removing the directory name ... we
+		# no longer put our shaders in directories, but we still need to test that we deal with the
+		# shader type being lost when round tripping through USD.
+
 		network = IECoreScene.ShaderNetwork(
 			shaders = {
 				"ramp" : IECoreScene.Shader(
-					# In a live Gaffer session this would currently be `"Pattern/ColorRamp", "osl:shader"`.
-					# But after round-tripping through USD it is just `"ColorRamp", "surface"`. Here we're
+					# In a live Gaffer session this would currently be `"gfrColorRamp", "osl:shader"`.
+					# But after round-tripping through USD it is just `"gfrColorRamp", "surface"`. Here we're
 					# testing that we can still process ramps correctly in this form.
 					"ColorRamp", "surface",
 					{

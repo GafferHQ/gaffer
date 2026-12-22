@@ -119,7 +119,7 @@ class ArnoldLightTest( GafferSceneTest.SceneTestCase ) :
 		l.loadShader( "skydome_light" )
 
 		c = GafferOSL.OSLShader( "ColorRamp" )
-		c.loadShader( "Pattern/ColorRamp" )
+		c.loadShader( "gfrColorRamp" )
 		c["type"].setValue( "osl:shader" )
 
 		l["parameters"]["color"].setInput( c["out"]["c"] )

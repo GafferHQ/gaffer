@@ -59,19 +59,19 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 
 	def runTest( self, useClosure ):
 		getRed = GafferOSL.OSLShader()
-		getRed.loadShader( "ImageProcessing/InChannel" )
+		getRed.loadShader( "gfrInChannel" )
 		getRed["parameters"]["channelName"].setValue( "R" )
 
 		getGreen = GafferOSL.OSLShader()
-		getGreen.loadShader( "ImageProcessing/InChannel" )
+		getGreen.loadShader( "gfrInChannel" )
 		getGreen["parameters"]["channelName"].setValue( "G" )
 
 		getBlue = GafferOSL.OSLShader()
-		getBlue.loadShader( "ImageProcessing/InChannel" )
+		getBlue.loadShader( "gfrInChannel" )
 		getBlue["parameters"]["channelName"].setValue( "B" )
 
 		floatToColor = GafferOSL.OSLShader()
-		floatToColor.loadShader( "Conversion/FloatToColor" )
+		floatToColor.loadShader( "gfrFloatToColor" )
 		floatToColor["parameters"]["r"].setInput( getBlue["out"]["channelValue"] )
 		floatToColor["parameters"]["g"].setInput( getGreen["out"]["channelValue"] )
 		floatToColor["parameters"]["b"].setInput( getRed["out"]["channelValue"] )
@@ -95,11 +95,11 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		if useClosure:
 
 			outRGB = GafferOSL.OSLShader()
-			outRGB.loadShader( "ImageProcessing/OutLayer" )
+			outRGB.loadShader( "gfrOutLayer" )
 			outRGB["parameters"]["layerColor"].setInput( floatToColor["out"]["c"] )
 
 			imageShader = GafferOSL.OSLShader()
-			imageShader.loadShader( "ImageProcessing/OutImage" )
+			imageShader.loadShader( "gfrOutImage" )
 			imageShader["parameters"]["in0"].setInput( outRGB["out"]["layer"] )
 
 			image["channels"].addChild( Gaffer.NameValuePlug( "", GafferOSL.ClosurePlug(), "testClosure" ) )
@@ -264,12 +264,12 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 	def testChannelWithZeroValue( self ) :
 
 		outR = GafferOSL.OSLShader()
-		outR.loadShader( "ImageProcessing/OutChannel" )
+		outR.loadShader( "gfrOutChannel" )
 		outR["parameters"]["channelName"].setValue( "R" )
 		outR["parameters"]["channelValue"].setValue( 0 )
 
 		imageShader = GafferOSL.OSLShader()
-		imageShader.loadShader( "ImageProcessing/OutImage" )
+		imageShader.loadShader( "gfrOutImage" )
 		imageShader["parameters"]["in0"].setInput( outR["out"]["channel"] )
 
 		reader = GafferImage.ImageReader()
@@ -290,12 +290,12 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 	def testPassThrough( self ) :
 
 		outR = GafferOSL.OSLShader()
-		outR.loadShader( "ImageProcessing/OutChannel" )
+		outR.loadShader( "gfrOutChannel" )
 		outR["parameters"]["channelName"].setValue( "R" )
 		outR["parameters"]["channelValue"].setValue( 0 )
 
 		imageShader = GafferOSL.OSLShader()
-		imageShader.loadShader( "ImageProcessing/OutImage" )
+		imageShader.loadShader( "gfrOutImage" )
 		imageShader["parameters"]["in0"].setInput( outR["out"]["channel"] )
 
 		reader = GafferImage.ImageReader()
@@ -329,7 +329,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		s["r"].load( self.temporaryDirectory() / "test.grf" )
 
 		s["s"] = GafferOSL.OSLShader()
-		s["s"].loadShader( "ImageProcessing/OutImage" )
+		s["s"].loadShader( "gfrOutImage" )
 
 		s["r"]["p"].setInput( s["s"]["out"]["out"] )
 
@@ -350,12 +350,12 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		constant["format"].setValue( GafferImage.Format( imath.Box2i( imath.V2i( -128 ), imath.V2i( 128 ) ) ) )
 
 		outR = GafferOSL.OSLShader()
-		outR.loadShader( "ImageProcessing/OutChannel" )
+		outR.loadShader( "gfrOutChannel" )
 		outR["parameters"]["channelName"].setValue( "R" )
 		outR["parameters"]["channelValue"].setValue( 1 )
 
 		imageShader = GafferOSL.OSLShader()
-		imageShader.loadShader( "ImageProcessing/OutImage" )
+		imageShader.loadShader( "gfrOutImage" )
 		imageShader["parameters"]["in0"].setInput( outR["out"]["channel"] )
 
 		image = GafferOSL.OSLImage()
@@ -370,14 +370,14 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 	def testDeep( self ) :
 		# Simple network to swap channels
 		inLayer = GafferOSL.OSLShader()
-		inLayer.loadShader( "ImageProcessing/InLayer" )
+		inLayer.loadShader( "gfrInLayer" )
 
 		colorToFloat = GafferOSL.OSLShader()
-		colorToFloat.loadShader( "Conversion/ColorToFloat" )
+		colorToFloat.loadShader( "gfrColorToFloat" )
 		colorToFloat["parameters"]["c"].setInput( inLayer["out"]["layerColor"] )
 
 		floatToColor = GafferOSL.OSLShader()
-		floatToColor.loadShader( "Conversion/FloatToColor" )
+		floatToColor.loadShader( "gfrFloatToColor" )
 		floatToColor["parameters"]["r"].setInput( colorToFloat["out"]["b"] )
 		floatToColor["parameters"]["g"].setInput( colorToFloat["out"]["r"] )
 		floatToColor["parameters"]["b"].setInput( colorToFloat["out"]["g"] )
@@ -409,19 +409,19 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 
 		# Also test reading from UV
 		shaderGlobals = GafferOSL.OSLShader( "Globals" )
-		shaderGlobals.loadShader( "Utility/Globals" )
+		shaderGlobals.loadShader( "gfrGlobals" )
 
 		uvToColor = GafferOSL.OSLShader()
-		uvToColor.loadShader( "Conversion/FloatToColor" )
+		uvToColor.loadShader( "gfrFloatToColor" )
 		uvToColor["parameters"]["r"].setInput( shaderGlobals["out"]["globalU"] )
 		uvToColor["parameters"]["g"].setInput( shaderGlobals["out"]["globalV"] )
 
 		inAlpha = GafferOSL.OSLShader()
-		inAlpha.loadShader( "ImageProcessing/InChannel" )
+		inAlpha.loadShader( "gfrInChannel" )
 		inAlpha["parameters"]["channelName"].setValue( 'A' )
 
 		multiplyAlpha = GafferOSL.OSLShader()
-		multiplyAlpha.loadShader( "Maths/MultiplyColor" )
+		multiplyAlpha.loadShader( "gfrMultiplyColor" )
 		multiplyAlpha["parameters"]["a"].setInput( uvToColor["out"]["c"] )
 		multiplyAlpha["parameters"]["b"]["r"].setInput( inAlpha["out"]["channelValue"] )
 		multiplyAlpha["parameters"]["b"]["g"].setInput( inAlpha["out"]["channelValue"] )
@@ -451,24 +451,24 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		constant["format"].setValue( GafferImage.Format( imath.Box2i( imath.V2i( -10 ), imath.V2i( 10 ) ) ) )
 
 		globals = GafferOSL.OSLShader()
-		globals.loadShader( "Utility/Globals" )
+		globals.loadShader( "gfrGlobals" )
 
 		outP = GafferOSL.OSLShader()
-		outP.loadShader( "ImageProcessing/OutLayer" )
+		outP.loadShader( "gfrOutLayer" )
 		outP["parameters"]["layerColor"].setInput( globals["out"]["globalP"] )
 
 		outU = GafferOSL.OSLShader()
-		outU.loadShader( "ImageProcessing/OutChannel" )
+		outU.loadShader( "gfrOutChannel" )
 		outU["parameters"]["channelName"].setValue( "u" )
 		outU["parameters"]["channelValue"].setInput( globals["out"]["globalU"] )
 
 		outV = GafferOSL.OSLShader()
-		outV.loadShader( "ImageProcessing/OutChannel" )
+		outV.loadShader( "gfrOutChannel" )
 		outV["parameters"]["channelName"].setValue( "v" )
 		outV["parameters"]["channelValue"].setInput( globals["out"]["globalV"] )
 
 		imageShader = GafferOSL.OSLShader()
-		imageShader.loadShader( "ImageProcessing/OutImage" )
+		imageShader.loadShader( "gfrOutImage" )
 		imageShader["parameters"]["in0"].setInput( outP["out"]["layer"] )
 		imageShader["parameters"]["in1"].setInput( outU["out"]["channel"] )
 		imageShader["parameters"]["in2"].setInput( outV["out"]["channel"] )
@@ -515,7 +515,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		outLayer["code"].setValue( f'layer = outLayer( "", texture( "{textureFilePath.as_posix()}", u, v ) )' )
 
 		outImage = GafferOSL.OSLShader()
-		outImage.loadShader( "ImageProcessing/OutImage" )
+		outImage.loadShader( "gfrOutImage" )
 		outImage["parameters"]["in0"].setInput( outLayer["out"]["layer"] )
 
 		oslImage = GafferOSL.OSLImage()
@@ -535,10 +535,10 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		)
 
 		outLayer = GafferOSL.OSLShader()
-		outLayer.loadShader( "ImageProcessing/OutLayer" )
+		outLayer.loadShader( "gfrOutLayer" )
 
 		outImage = GafferOSL.OSLShader()
-		outImage.loadShader( "ImageProcessing/OutImage" )
+		outImage.loadShader( "gfrOutImage" )
 		outImage["parameters"][0].setInput( outLayer["out"]["layer"] )
 
 		oslImage = GafferOSL.OSLImage()
@@ -570,7 +570,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		outLayer["code"].setValue( 'layer = outLayer( "", color( 0, 1, 0) )' )
 
 		outImage = GafferOSL.OSLShader()
-		outImage.loadShader( "ImageProcessing/OutImage" )
+		outImage.loadShader( "gfrOutImage" )
 		outImage["parameters"]["in0"].setInput( outLayer["out"]["layer"] )
 
 		oslImage = GafferOSL.OSLImage()
@@ -821,7 +821,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		constant["format"].setValue( GafferImage.Format( 4096, 4096 ) )
 
 		floatToColor = GafferOSL.OSLShader()
-		floatToColor.loadShader( "Conversion/FloatToColor" )
+		floatToColor.loadShader( "gfrFloatToColor" )
 
 		oslImage = GafferOSL.OSLImage()
 		oslImage["in"].setInput( constant["out"] )
@@ -868,9 +868,9 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 	def testOSLSplineMatch( self ):
 
 		g = GafferOSL.OSLShader()
-		g.loadShader( "Utility/Globals" )
+		g.loadShader( "gfrGlobals" )
 		colorRamp = GafferOSL.OSLShader()
-		colorRamp.loadShader( "Pattern/ColorRamp" )
+		colorRamp.loadShader( "gfrColorRamp" )
 		colorRamp["parameters"]["direction"].setValue( "custom" )
 		colorRamp["parameters"]["x"].setInput( g["out"]["globalU"] )
 
@@ -921,15 +921,15 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 	def testOSLRampConnections( self ):
 
 		g = GafferOSL.OSLShader()
-		g.loadShader( "Utility/Globals" )
+		g.loadShader( "gfrGlobals" )
 
 		invertU = GafferOSL.OSLShader()
-		invertU.loadShader( "Maths/SubtractFloat" )
+		invertU.loadShader( "gfrSubtractFloat" )
 		invertU["parameters"]["a"].setValue( 1.0 )
 		invertU["parameters"]["b"].setInput( g["out"]["globalU"] )
 
 		floatRamp = GafferOSL.OSLShader()
-		floatRamp.loadShader( "Pattern/FloatRamp" )
+		floatRamp.loadShader( "gfrFloatRamp" )
 		floatRamp["parameters"]["x"].setInput( g["out"]["globalV"] )
 		floatRamp['parameters']['ramp'].setValue( IECore.Rampff( ( ( 1/8, 0 ), ( 3/8, 0 ), ( 5/8, 1 ), ( 7/8, 1 )), IECore.RampInterpolation.Constant ) )
 		floatRamp["parameters"]["ramp"]["points"][1]["y"].setInput( invertU["out"]["out"] )
@@ -990,7 +990,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 
 		# Now test color connections
 		colorRamp = GafferOSL.OSLShader()
-		colorRamp.loadShader( "Pattern/ColorRamp" )
+		colorRamp.loadShader( "gfrColorRamp" )
 		colorRamp["parameters"]["x"].setInput( g["out"]["globalV"] )
 
 		colorRamp['parameters']['ramp'].setValue( IECore.RampfColor3f(
@@ -1002,7 +1002,7 @@ class OSLImageTest( GafferImageTest.ImageTestCase ) :
 		) )
 
 		floatToColor = GafferOSL.OSLShader()
-		floatToColor.loadShader( "Conversion/FloatToColor" )
+		floatToColor.loadShader( "gfrFloatToColor" )
 		floatToColor["parameters"]["r"].setInput( invertU["out"]["out"] )
 		floatToColor["parameters"]["g"].setValue( 0.55 )
 		floatToColor["parameters"]["b"].setInput( g["out"]["globalU"] )

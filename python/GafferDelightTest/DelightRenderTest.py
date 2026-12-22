@@ -84,7 +84,7 @@ class DelightRenderTest( GafferSceneTest.RenderTest ) :
 	def _createConstantShader( self ) :
 
 		shader = GafferOSL.OSLShader()
-		shader.loadShader( "Surface/Constant" )
+		shader.loadShader( "gfrConstant" )
 		return shader, shader["parameters"]["Cs"], shader["out"]["out"]
 
 	def _createDiffuseShader( self ) :

@@ -91,7 +91,7 @@ class ArnoldDisplacementTest( GafferSceneTest.SceneTestCase ) :
 	def testOSLShaderInput( self ) :
 
 		n = GafferOSL.OSLShader()
-		n.loadShader( "Pattern/Noise" )
+		n.loadShader( "gfrNoise" )
 
 		d = GafferArnold.ArnoldDisplacement()
 

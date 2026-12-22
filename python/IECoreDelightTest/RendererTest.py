@@ -898,15 +898,15 @@ class RendererTest( GafferTest.TestCase ) :
 		)
 
 		surfaceNetwork = IECoreScene.ShaderNetwork(
-			shaders = { "constHandle" : IECoreScene.Shader( "Surface/Constant", "osl:surface", { "Cs": imath.Color3f( 0, 0, 0 ) } ) },
+			shaders = { "constHandle" : IECoreScene.Shader( "gfrConstant", "osl:surface", { "Cs": imath.Color3f( 0, 0, 0 ) } ) },
 			output = "constHandle"
 		)
 		volumeNetwork = IECoreScene.ShaderNetwork(
-			shaders = { "constHandle" : IECoreScene.Shader( "Surface/Constant", "osl:volume", { "Cs": imath.Color3f( 0.5, 0.5, 0.5 ) } ) },
+			shaders = { "constHandle" : IECoreScene.Shader( "gfrConstant", "osl:volume", { "Cs": imath.Color3f( 0.5, 0.5, 0.5 ) } ) },
 			output = "constHandle"
 		)
 		displacementNetwork = IECoreScene.ShaderNetwork(
-			shaders = { "constHandle" : IECoreScene.Shader( "Surface/Constant", "osl:displacement", { "Cs": imath.Color3f( 1.0, 1.0, 1.0 ) } ) },
+			shaders = { "constHandle" : IECoreScene.Shader( "gfrConstant", "osl:displacement", { "Cs": imath.Color3f( 1.0, 1.0, 1.0 ) } ) },
 			output = "constHandle"
 		)
 
@@ -1123,7 +1123,7 @@ class RendererTest( GafferTest.TestCase ) :
 		network = IECoreScene.ShaderNetwork(
 			shaders = {
 				"rampHandle" : IECoreScene.Shader(
-					"Pattern/ColorRamp",
+					"gfrColorRamp",
 					"osl:shader",
 					{
 						"ramp" : IECore.RampfColor3f(
@@ -1137,7 +1137,7 @@ class RendererTest( GafferTest.TestCase ) :
 						),
 					}
 				),
-				"constHandle" : IECoreScene.Shader( "Surface/Constant", "osl:surface", {} )
+				"constHandle" : IECoreScene.Shader( "gfrConstant", "osl:surface", {} )
 			},
 			connections = [
 				( ( "rampHandle", "" ), ( "constHandle", "Cs" ) ),

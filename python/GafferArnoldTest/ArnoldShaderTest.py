@@ -540,11 +540,11 @@ class ArnoldShaderTest( GafferSceneTest.SceneTestCase ) :
 		utility.loadShader( "utility" )
 
 		colorToFloat = GafferOSL.OSLShader()
-		colorToFloat.loadShader( "Conversion/ColorToFloat" )
+		colorToFloat.loadShader( "gfrColorToFloat" )
 		colorToFloat["parameters"]["c"].setInput( utility["out"] )
 
 		colorSpline = GafferOSL.OSLShader()
-		colorSpline.loadShader( "Pattern/ColorSpline" )
+		colorSpline.loadShader( "gfrColorRamp" )
 		colorSpline["parameters"]["x"].setInput( colorToFloat["out"]["r"] )
 
 		flat = GafferArnold.ArnoldShader()
@@ -788,7 +788,7 @@ class ArnoldShaderTest( GafferSceneTest.SceneTestCase ) :
 		arnoldIn.loadShader( "flat" )
 
 		oslIn = GafferOSL.OSLShader( "oslIn" )
-		oslIn.loadShader( "Pattern/ColorSpline" )
+		oslIn.loadShader( "gfrColorRamp" )
 
 		switch1 = Gaffer.Switch()
 		switch2 = Gaffer.Switch()
@@ -806,7 +806,7 @@ class ArnoldShaderTest( GafferSceneTest.SceneTestCase ) :
 		arnoldOut.loadShader( "flat" )
 
 		oslOut = GafferOSL.OSLShader( "oslOut" )
-		oslOut.loadShader( "Conversion/ColorToFloat" )
+		oslOut.loadShader( "gfrColorToFloat" )
 
 		arnoldOut["parameters"]["color"].setInput( switch1["out"] )
 		oslOut["parameters"]["c"].setInput( switch2["out"] )
@@ -823,7 +823,7 @@ class ArnoldShaderTest( GafferSceneTest.SceneTestCase ) :
 			self.assertEqual( len( network2 ), 2 )
 
 			self.assertEqual( network1.getShader( "arnoldOut" ).name, "flat" )
-			self.assertEqual( network2.getShader( "oslOut" ).name, "Conversion/ColorToFloat" )
+			self.assertEqual( network2.getShader( "oslOut" ).name, "gfrColorToFloat" )
 
 			if i == 0 :
 

@@ -1065,15 +1065,15 @@ class ArnoldRenderTest( GafferSceneTest.RenderTest ) :
 	def testOSLShaders( self ) :
 
 		purple = GafferOSL.OSLShader()
-		purple.loadShader( "Maths/MixColor" )
+		purple.loadShader( "gfrMixColor" )
 		purple["parameters"]["a"].setValue( imath.Color3f( 0.5, 0, 1 ) )
 
 		green = GafferOSL.OSLShader()
-		green.loadShader( "Maths/MixColor" )
+		green.loadShader( "gfrMixColor" )
 		green["parameters"]["a"].setValue( imath.Color3f( 0, 1, 0 ) )
 
 		mix = GafferOSL.OSLShader()
-		mix.loadShader( "Maths/MixColor" )
+		mix.loadShader( "gfrMixColor" )
 		# test component connections
 		mix["parameters"]["a"][2].setInput( purple["out"]["out"][2] )
 		# test color connections

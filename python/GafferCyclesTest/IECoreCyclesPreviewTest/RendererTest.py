@@ -1932,8 +1932,8 @@ class RendererTest( GafferTest.TestCase ) :
 				"cycles:surface" : IECoreScene.ShaderNetwork(
 					shaders = {
 						"output" : IECoreScene.Shader( "principled_bsdf", "cycles:surface", { "base_color" : imath.Color3f( 0 ), "emission_strength" : 1 } ),
-						"multiplyColor" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:shader", { "b" : imath.Color3f( 0, 0, 0 ) } ),
-						"multiplyFloat" : IECoreScene.Shader( "Maths/MultiplyFloat", "osl:shader" ),
+						"multiplyColor" : IECoreScene.Shader( "gfrMultiplyColor", "osl:shader", { "b" : imath.Color3f( 0, 0, 0 ) } ),
+						"multiplyFloat" : IECoreScene.Shader( "gfrMultiplyFloat", "osl:shader" ),
 					},
 					connections = [
 						( ( "multiplyFloat", "out" ), ( "multiplyColor", "b.b" ) ),
@@ -2608,7 +2608,7 @@ class RendererTest( GafferTest.TestCase ) :
 					"cycles:surface" : IECoreScene.ShaderNetwork(
 						shaders = {
 							"output" : IECoreScene.Shader(
-								"Surface/Constant", "osl:shader",
+								"gfrConstant", "osl:shader",
 								{ "Cs" : imath.Color3f( 0, 1, 0 ) }
 							),
 						},
@@ -2617,7 +2617,7 @@ class RendererTest( GafferTest.TestCase ) :
 				} ) )
 
 		self.assertEqual( len( mh.messages ), 1 )
-		self.assertEqual( mh.messages[0].message, """Couldn't load OSL shader "Surface/Constant" as the shading system is not set to OSL.""" )
+		self.assertEqual( mh.messages[0].message, """Couldn't load OSL shader "gfrConstant" as the shading system is not set to OSL.""" )
 
 		plane = renderer.object(
 			"/plane",

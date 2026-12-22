@@ -1948,7 +1948,7 @@ class RenderTest( GafferSceneTest.SceneTestCase ) :
 		import GafferOSL
 
 		constant = GafferOSL.OSLShader()
-		constant.loadShader( "Surface/Constant" )
+		constant.loadShader( "gfrConstant" )
 		constant["parameters"]["Cs"].setValue( imath.Color3f( 1, 0.5, 0.25 ) )
 
 		sphere = GafferScene.Sphere()
