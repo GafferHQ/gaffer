@@ -1,4 +1,9 @@
-1.7.x.x (relative to 1.7.8.1)
+1.7.x.x (relative to 1.7.9.0)
+=======
+
+
+
+1.7.9.0 (relative to 1.7.8.1)
 =======
 
 Improvements
