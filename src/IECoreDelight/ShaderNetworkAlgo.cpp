@@ -909,7 +909,7 @@ MultiplierVariant multiplierTree( ShaderNetwork *network, const std::vector<Mult
 	const MultiplierVariant left = multipliers[start];
 	const MultiplierVariant right = ( end - start == 1 ) ? multipliers[end] : multiplierTree( network, multipliers, start + 1, end );
 
-	ShaderPtr tintShader = new Shader( "Maths/MultiplyColor", "osl:surface" );
+	ShaderPtr tintShader = new Shader( "gfrMultiplyColor", "osl:surface" );
 	if( std::holds_alternative<Color3f>( left ) )
 	{
 		tintShader->parameters()[g_aParameter] = new Color3fData( std::get<Color3f>( left ) );
@@ -997,7 +997,7 @@ void convertUSDShaders( ShaderNetwork *shaderNetwork )
 			{
 				if( opacityThreshold != 0.0f )
 				{
-					ShaderPtr compareShader = new Shader( "Utility/CompareFloat" );
+					ShaderPtr compareShader = new Shader( "gfrCompareFloat" );
 					compareShader->parameters()[g_bParameter] = new FloatData( opacityThreshold );
 					compareShader->parameters()[g_conditionParameter] = new IntData( 2 ); // Greater
 					const InternedString compareHandle = shaderNetwork->addShader( handle.string() + "OpacityCompare", std::move( compareShader ) );
@@ -1057,7 +1057,7 @@ void convertUSDShaders( ShaderNetwork *shaderNetwork )
 		}
 		else if( shader->getName() == "UsdPrimvarReader_float" )
 		{
-			newShader = new Shader( "ObjectProcessing/InFloat", "osl:surface" );
+			newShader = new Shader( "gfrInFloat", "osl:surface" );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_varnameParameter, newShader.get(), g_nameParameter, std::string() );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_fallbackParameter, newShader.get(), g_defaultValueParameter, 0.0f );
 		}
@@ -1077,20 +1077,20 @@ void convertUSDShaders( ShaderNetwork *shaderNetwork )
 			shader->getName() == "UsdPrimvarReader_vector"
 		)
 		{
-			newShader = new Shader( "ObjectProcessing/InColor", "osl:surface" );
+			newShader = new Shader( "gfrInColor", "osl:surface" );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_varnameParameter, newShader.get(), g_nameParameter, std::string() );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_fallbackParameter, newShader.get(), g_defaultValueParameter, V3f( 0 ) );
 			convertVecToColor<V3f, Color3f>( newShader.get(), g_defaultValueParameter );
 		}
 		else if( shader->getName() == "UsdPrimvarReader_int" )
 		{
-			newShader = new Shader( "ObjectProcessing/InInt", "osl:surface" );
+			newShader = new Shader( "gfrInInt", "osl:surface" );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_varnameParameter, newShader.get(), g_nameParameter, std::string() );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_fallbackParameter, newShader.get(), g_defaultValueParameter, 0 );
 		}
 		else if( shader->getName() == "UsdPrimvarReader_string" )
 		{
-			newShader = new Shader( "ObjectProcessing/InString", "osl:surface" );
+			newShader = new Shader( "gfrInString", "osl:surface" );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_varnameParameter, newShader.get(), g_nameParameter, std::string() );
 			transferUSDParameter( shaderNetwork, handle, shader.get(), g_fallbackParameter, newShader.get(), g_defaultValueParameter, std::string() );
 		}
@@ -1129,7 +1129,7 @@ void convertUSDShaders( ShaderNetwork *shaderNetwork )
 						if( color != Color3f( 1 ) )
 						{
 							// Multiply image with color
-							ShaderPtr multiplyShader = new Shader( "Maths/MultiplyColor" );
+							ShaderPtr multiplyShader = new Shader( "gfrMultiplyColor" );
 							multiplyShader->parameters()[g_multiplyColorParameter] = new Color3fData( color );
 							const InternedString multiplyHandle = shaderNetwork->addShader( handle.string() + "Multiply", std::move( multiplyShader ) );
 							shaderNetwork->addConnection( ShaderNetwork::Connection( { multiplyHandle, g_multiplyOutputParameter }, { handle, g_dlColorParameter } ) );
@@ -1203,7 +1203,7 @@ ConstCompoundObjectPtr convertUSDMeshLightAttributes( const CompoundObject *attr
 			/// shader network created below. Without it, 3Delight generates
 			/// an error : "3Delight : ConnectShaders: badly formed source layer/parameter".
 			ShaderNetworkPtr defaultSurfaceNetwork = new ShaderNetwork;
-			ShaderPtr defaultSurfaceShader = new Shader( "Surface/Constant", "surface" );
+			ShaderPtr defaultSurfaceShader = new Shader( "gfrConstant", "surface" );
 			defaultSurfaceNetwork->addShader( "defaultSurface", std::move( defaultSurfaceShader ) );
 			defaultSurfaceNetwork->setOutput( { "defaultSurface", "out" } );
 

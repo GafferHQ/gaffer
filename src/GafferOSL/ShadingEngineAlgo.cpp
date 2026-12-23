@@ -174,7 +174,7 @@ CompoundDataPtr ShadingEngineAlgo::shadeUVTexture( const IECoreScene::ShaderNetw
 
 	if( output != surfaceNetwork->getOutput() || outputShader->getType() != "osl:surface" )
 	{
-		IECore::InternedString surface = surfaceNetwork->addShader( "surface", new IECoreScene::Shader( "Surface/Constant", "osl:shader" ) );
+		IECore::InternedString surface = surfaceNetwork->addShader( "surface", new IECoreScene::Shader( "gfrConstant", "osl:shader" ) );
 		surfaceNetwork->addConnection( { output, { surface, "Cs" } } );
 		surfaceNetwork->setOutput( { surface, "" } );
 	}
