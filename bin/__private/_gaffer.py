@@ -141,12 +141,17 @@ if oslcPath.exists() :
 if "IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS" not in os.environ :
 	os.environ["IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS"] = "1"
 
-if os.environ.get( "IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS", "0" ) != "0" :
+if True:
 	# The SceneWriter will be writing shaders with just their leaf names
 	# (e.g. `Noise` rather than `Pattern/Noise`). Put all our subdirectories
 	# on the shader path so that they'll still be found.
 	## \todo Longer term we are probably going to need to flatten the shader directory
 	# itself instead.
+	## \todo We are now doing the flattening of the shader directory in Gaffer 1.8 - but
+	# this means in the meantime we need to always run this branch - including the
+	# subdirectories will handle either shaders written with
+	# IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS, or files written from Gaffer 1.8
+	# ( which may use the MaterialX, 3Delight, and __futureShaders directories )
 	for path in ( gafferRoot / "shaders" ).rglob( "*/" ) :
 		prependToPath( path, "OSL_SHADER_PATHS" )
 

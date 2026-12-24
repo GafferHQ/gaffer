@@ -2022,6 +2022,47 @@ class RenderTest( GafferSceneTest.SceneTestCase ) :
 		imageReader["refreshCount"].setValue( 1 )
 		self.assertEqual( self.__color4fAtUV( imageReader, imath.V2f( 0.5 ) ), imath.Color4f( 1, 0.5, 0.25, 1 ) )
 
+	def testForwardCompatibilityOSLShaders( self ) :
+
+		# Test a file containing shaders that have been renamed in Gaffer 1.8
+
+		if not self.oslSurfaceSupported :
+			raise unittest.SkipTest( "OSL surface shaders not supported" )
+
+		sceneReader = GafferScene.SceneReader()
+
+		imagePath = self.temporaryDirectory() / "test.exr"
+
+		outputs = GafferScene.Outputs()
+		outputs.addOutput(
+			"beauty",
+			IECoreScene.Output( imagePath.as_posix(), "exr", "rgba", {} )
+		)
+		outputs["in"].setInput( sceneReader["out"] )
+
+		rendererOptions = self._createOptions()
+		rendererOptions["in"].setInput( outputs["out"] )
+
+		render = GafferScene.Render()
+		render["in"].setInput( rendererOptions["out"] )
+		render["renderer"].setValue( self.renderer )
+
+		imageReader = GafferImage.ImageReader()
+		imageReader["fileName"].setValue( imagePath )
+
+		fileName = pathlib.Path( __file__ ).parent / "usdFiles" / "futureShaders.usda"
+		sceneReader["fileName"].setValue( fileName )
+		render["task"].execute()
+
+		# Check the result is as expected.
+
+		imageReader["refreshCount"].setValue( imageReader["refreshCount"].getValue() + 1 )
+
+		self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.25, 0.25 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.75, 2/3, 0.25 ), 0.000001 ) )
+		self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.25, 0.75 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.1, 0.2, 0.3 ), 0.000001 ) )
+		self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.75, 0.25 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.2, 0.4, 0.6 ), 0.000001 ) )
+		self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.75, 0.75 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.75, 0.25, 0.25 ), 0.000001 ) )
+
 	def testUSDMeshLight( self ) :
 
 		script = Gaffer.ScriptNode()
