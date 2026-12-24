@@ -106,11 +106,11 @@ class ArnoldTextureBakeTest( GafferSceneTest.SceneTestCase ) :
 		uvScaleCode["code"].setValue( 'uvScaled = vector( u * 2, v * 2, 0 );' )
 
 		outUV = GafferOSL.OSLShader()
-		outUV.loadShader( "ObjectProcessing/OutUV" )
+		outUV.loadShader( "gfrOutUV" )
 		outUV["parameters"]["value"].setInput( uvScaleCode["out"]["uvScaled"] )
 
 		outObject2 = GafferOSL.OSLShader()
-		outObject2.loadShader( "ObjectProcessing/OutObject" )
+		outObject2.loadShader( "gfrOutObject" )
 		outObject2["parameters"]["in0"].setInput( outUV["out"]["primitiveVariable"] )
 
 		uvScaleOSL = GafferOSL.OSLObject()
@@ -268,11 +268,11 @@ class ArnoldTextureBakeTest( GafferSceneTest.SceneTestCase ) :
 		uvScaleCode["code"].setValue( 'uvScaled = vector( u * 2, v * 2, 0 );' )
 
 		outUV = GafferOSL.OSLShader()
-		outUV.loadShader( "ObjectProcessing/OutUV" )
+		outUV.loadShader( "gfrOutUV" )
 		outUV["parameters"]["value"].setInput( uvScaleCode["out"]["uvScaled"] )
 
 		outObject2 = GafferOSL.OSLShader()
-		outObject2.loadShader( "ObjectProcessing/OutObject" )
+		outObject2.loadShader( "gfrOutObject" )
 		outObject2["parameters"]["in0"].setInput( outUV["out"]["primitiveVariable"] )
 
 		uvScaleOSL = GafferOSL.OSLObject()
@@ -346,12 +346,12 @@ class ArnoldTextureBakeTest( GafferSceneTest.SceneTestCase ) :
 		randomCode["code"].setValue( 'randomId = int(cellnoise( P * 100 ) * 4);' )
 
 		outInt = GafferOSL.OSLShader()
-		outInt.loadShader( "ObjectProcessing/OutInt" )
+		outInt.loadShader( "gfrOutInt" )
 		outInt["parameters"]["name"].setValue( 'randomId' )
 		outInt["parameters"]["value"].setInput( randomCode["out"]["randomId"] )
 
 		outObject = GafferOSL.OSLShader()
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outInt["out"]["primitiveVariable"] )
 
 		oSLObject = GafferOSL.OSLObject()
@@ -377,12 +377,12 @@ class ArnoldTextureBakeTest( GafferSceneTest.SceneTestCase ) :
 		expression.setExpression( 'parent.parameters.targetId = stoi( context( "collect:rootName", "0" ) );', "OSL" )
 
 		outInt1 = GafferOSL.OSLShader()
-		outInt1.loadShader( "ObjectProcessing/OutInt" )
+		outInt1.loadShader( "gfrOutInt" )
 		outInt1["parameters"]["name"].setValue( 'deleteFaces' )
 		outInt1["parameters"]["value"].setInput( pickCode["out"]["cull"] )
 
 		outObject1 = GafferOSL.OSLShader()
-		outObject1.loadShader( "ObjectProcessing/OutObject" )
+		outObject1.loadShader( "gfrOutObject" )
 		outObject1["parameters"]["in0"].setInput( outInt1["out"]["primitiveVariable"] )
 
 		oSLObject1 = GafferOSL.OSLObject()
@@ -462,11 +462,11 @@ class ArnoldTextureBakeTest( GafferSceneTest.SceneTestCase ) :
 		imageReader = GafferImage.ImageReader()
 
 		outLayer = GafferOSL.OSLShader()
-		outLayer.loadShader( "ImageProcessing/OutLayer" )
+		outLayer.loadShader( "gfrOutLayer" )
 		outLayer["parameters"]["layerColor"].setInput( uvGradientCode["out"]["out"] )
 
 		outImage = GafferOSL.OSLShader()
-		outImage.loadShader( "ImageProcessing/OutImage" )
+		outImage.loadShader( "gfrOutImage" )
 		outImage["parameters"]["in0"].setInput( outLayer["out"]["layer"] )
 		oSLImage = GafferOSL.OSLImage()
 		oSLImage["in"].setInput( imageReader["out"] )

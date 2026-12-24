@@ -76,10 +76,15 @@ class DelightRenderTest( GafferSceneTest.RenderTest ) :
 
 		pass
 
+	@unittest.skip( "3Delight backend doesn't support use of OSL shader color outputs as surface" )
+	def testLegacyOSLShaders( self ) :
+
+		pass
+
 	def _createConstantShader( self ) :
 
 		shader = GafferOSL.OSLShader()
-		shader.loadShader( "Surface/Constant" )
+		shader.loadShader( "gfrConstant" )
 		return shader, shader["parameters"]["Cs"], shader["out"]["out"]
 
 	def _createDiffuseShader( self ) :

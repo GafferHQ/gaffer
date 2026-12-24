@@ -138,16 +138,22 @@ oslcPath = gafferRoot / "bin" / ( "oslc.exe" if sys.platform == "win32" else "os
 if oslcPath.exists() :
 	os.environ["OSLHOME"] = str( gafferRoot )
 
+# \todo This flag no longer matters for our shaders, which are no longer stored in subdirectories. But
+# I guess we should keep setting it anyway in case users are relying on it for how their own shaders
+# are written out?
 if "IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS" not in os.environ :
 	os.environ["IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS"] = "1"
 
-if os.environ.get( "IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS", "0" ) != "0" :
-	# The SceneWriter will be writing shaders with just their leaf names
-	# (e.g. `Noise` rather than `Pattern/Noise`). Put all our subdirectories
-	# on the shader path so that they'll still be found.
-	## \todo Longer term we are probably going to need to flatten the shader directory
-	# itself instead.
-	for path in ( gafferRoot / "shaders" ).rglob( "*/" ) :
+# By default, we make available the old shaders that shipped with Gaffer 1.7 so we can load old USD
+# files
+if os.environ.get( "GAFFER_LEGACY_SHADERS", "1" ):
+	# This make the full paths with directory names available, used by scc files or USD files written
+	# without IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS
+	prependToPath( gafferRoot / "shaders" / "__legacyShaders", "OSL_SHADER_PATHS" )
+
+	# This makes the names with directories available, used by USD files written with
+	# IECOREUSD_WRITE_CONFORMANT_OSL_SHADERS
+	for path in ( gafferRoot / "shaders" / "__legacyShaders" ).rglob( "*/" ) :
 		prependToPath( path, "OSL_SHADER_PATHS" )
 
 ## \todo Should we rename these to "osl" to match our "glsl" folder?

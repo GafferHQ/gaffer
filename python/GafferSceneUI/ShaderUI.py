@@ -294,10 +294,10 @@ GafferUI.NodeFinderDialogue.registerMode( "Shader Names", __shaderNameExtractor 
 ##########################################################################
 
 ## Appends menu items for the creation of all shaders found on some searchpaths.
-def appendShaders( menuDefinition, prefix, searchPaths, extensions, nodeCreator, matchExpression = "*", searchTextPrefix = "" ) :
+def appendShaders( menuDefinition, prefix, searchPaths, extensions, nodeCreator, matchExpression = "*", searchTextPrefix = "", useOSLCategorizationMetadata = False ) :
 
 	searchPaths = [ pathlib.Path( p ) for p in searchPaths ]
-	menuDefinition.append( prefix, { "subMenu" : functools.partial( __shaderSubMenu, searchPaths, extensions, nodeCreator, matchExpression, searchTextPrefix ) } )
+	menuDefinition.append( prefix, { "subMenu" : functools.partial( __shaderSubMenu, searchPaths, extensions, nodeCreator, matchExpression, searchTextPrefix, useOSLCategorizationMetadata ) } )
 
 __hiddenShadersPathMatcher = IECore.PathMatcher()
 ## Hides shaders from the menu created by `appendShaders()`.
@@ -312,6 +312,8 @@ def __nodeName( shaderName ) :
 
 	nodeName = os.path.split( shaderName )[-1]
 	nodeName = nodeName.translate( str.maketrans( ".-", "__" ) )
+	if nodeName.startswith( "gfr" ):
+		nodeName = nodeName[3:]
 
 	return nodeName
 
@@ -331,14 +333,16 @@ def __loadFromFile( menu, extensions, nodeCreator ) :
 
 	return nodeCreator( __nodeName( shaderName ), shaderName )
 
-def __shaderSubMenu( searchPaths, extensions, nodeCreator, matchExpression, searchTextPrefix ) :
+def __shaderSubMenu( searchPaths, extensions, nodeCreator, matchExpression, searchTextPrefix, useOSLCategorizationMetadata ) :
+	if useOSLCategorizationMetadata:
+		import oslquery
 
 	global __hiddenShadersPathMatcher
 
 	if isinstance( matchExpression, str ) :
 		matchExpression = re.compile( fnmatch.translate( matchExpression ) )
 
-	shaders = set()
+	shaders = []
 	filesVisited = set()
 	for path in searchPaths :
 
@@ -356,25 +360,42 @@ def __shaderSubMenu( searchPaths, extensions, nodeCreator, matchExpression, sear
 				if __hiddenShadersPathMatcher.match( shaderPath.as_posix() ) & IECore.PathMatcher.Result.ExactMatch :
 					continue
 				if matchExpression.match( shaderPath.as_posix() ) :
-					shaders.add( shaderPath.with_suffix( "" ).as_posix() )
+					shaderName = shaderPath.with_suffix( "" ).as_posix()
 
-	shaders = sorted( list( shaders ) )
-	categorisedShaders = [ x for x in shaders if "/" in x ]
-	uncategorisedShaders = [ x for x in shaders if "/" not in x ]
+					category = ""
+					if useOSLCategorizationMetadata:
+						for metadata in oslquery.OSLQuery( shaderName, searchpath = str( path ) ).metadata:
+							if metadata.name == "gaffer_nodeMenu_category":
+								category = metadata.value
+
+					if not category and "/" in shaderName:
+						category = "/".join( shaderName.split( "/" )[:-1] )
+
+					if category:
+						shaders.append( ( category, shaderName ) )
+					else:
+						shaders.append( ( "", shaderName ) )
+
+	shaders = sorted( shaders )
+	anyCategorised = any( [ category for (category,path) in shaders ] )
 
 	shadersAndMenuPaths = []
-	for shader in categorisedShaders :
-		shadersAndMenuPaths.append( ( shader, "/" + shader ) )
+	for ( category, path ) in shaders :
 
-	for shader in uncategorisedShaders :
-		if not categorisedShaders :
-			shadersAndMenuPaths.append( ( shader, "/" + shader ) )
-		else :
-			shadersAndMenuPaths.append( ( shader, "/Other/" + shader ) )
+		name = path.split("/")[-1]
+		if category:
+			shadersAndMenuPaths.append( ( path, "/" + category + "/" + name ) )
+		elif anyCategorised:
+			shadersAndMenuPaths.append( ( path, "/Other/" + name ) )
+		else:
+			shadersAndMenuPaths.append( ( path, "/" + name ) )
 
 	result = IECore.MenuDefinition()
-	for shader, menuPath in shadersAndMenuPaths :
-		menuPath = "/".join( [ IECore.CamelCase.toSpaced( x ) for x in menuPath.split( "/" ) ] )
+	for shader, rawMenuPath in shadersAndMenuPaths :
+		menuTokens = rawMenuPath.split( "/" )
+		if menuTokens[-1].startswith( "gfr" ):
+			menuTokens[-1] = menuTokens[-1][3:]
+		menuPath = "/".join( [ IECore.CamelCase.toSpaced( x ) for x in menuTokens ] )
 		result.append(
 			menuPath,
 			{

@@ -38,19 +38,19 @@ import Gaffer
 import GafferOSL
 
 __nameMapping = {
-	"Utility/VectorToColor" : "Conversion/VectorToColor",
-	"Utility/BuildColor" : "Conversion/FloatToColor",
-	"Utility/SplitColor" : "Conversion/ColorToFloat",
-	"Utility/BuildPoint" : "Conversion/FloatToVector",
-	"Utility/SplitPoint" : "Conversion/VectorToFloat",
-	"Maths/FloatMix" : "Maths/MixFloat",
-	"Maths/VectorMix" : "Maths/MixVector",
-	"Maths/FloatAdd" : "Maths/AddFloat",
-	"Maths/FloatMultiply" : "Maths/MultiplyFloat",
-	"Maths/VectorAdd" : "Maths/AddVector",
-	"Maths/VectorMultiply" : "Maths/ScaleVector",
-	"Pattern/FloatSpline" : "Pattern/FloatRamp",
-	"Pattern/ColorSpline" : "Pattern/ColorRamp",
+	"Utility/VectorToColor" : "gfrVectorToColor",
+	"Utility/BuildColor" : "gfrFloatToColor",
+	"Utility/SplitColor" : "gfrColorToFloat",
+	"Utility/BuildPoint" : "gfrFloatToVector",
+	"Utility/SplitPoint" : "gfrVectorToFloat",
+	"Maths/FloatMix" : "gfrMixFloat",
+	"Maths/VectorMix" : "gfrMixVector",
+	"Maths/FloatAdd" : "gfrAddFloat",
+	"Maths/FloatMultiply" : "gfrMultiplyFloat",
+	"Maths/VectorAdd" : "gfrAddVector",
+	"Maths/VectorMultiply" : "gfrScaleVector",
+	"Pattern/FloatSpline" : "gfrFloatRamp",
+	"Pattern/ColorSpline" : "gfrColorRamp",
 	# A whole bunch of MaterialX shaders were renamed from `mx_<op>_<type>`
 	# to `mx_<op>_<type>_<type>` here :
 	#
@@ -148,6 +148,42 @@ __nameMapping = {
 	"MaterialX/mx_subtract_vector4" : "MaterialX/mx_subtract_vector4_vector4",
 }
 
+oldShaderNamesWithDir = [
+	"ObjectProcessing/OutMatrix", "ObjectProcessing/OutNormal", "ObjectProcessing/InColor", "ObjectProcessing/InString",
+	"ObjectProcessing/InFloat", "ObjectProcessing/InMatrix", "ObjectProcessing/OutVector", "ObjectProcessing/InVector",
+	"ObjectProcessing/InInt", "ObjectProcessing/OutPoint", "ObjectProcessing/OutFloat", "ObjectProcessing/OutInt",
+	"ObjectProcessing/OutObject", "ObjectProcessing/InPoint", "ObjectProcessing/InNormal", "ObjectProcessing/OutUV",
+	"ObjectProcessing/InUV", "ObjectProcessing/OutColor", "ObjectProcessing/OutString",
+	"Surface/Constant",
+	"Utility/SwitchColor", "Utility/SwitchFloat", "Utility/CoordinateSystemTransform", "Utility/CompareColor",
+	"Utility/CoordinateSystemMatrix", "Utility/SwitchVector", "Utility/RemapVector", "Utility/RemapColor",
+	"Utility/Luminance", "Utility/Globals", "Utility/RemapFloat", "Utility/CompareFloat",
+	"Utility/CompareVector",
+	"Conversion/ColorToVector", "Conversion/VectorToColor", "Conversion/FloatToColor", "Conversion/FloatToVector",
+	"Conversion/ColorToFloat", "Conversion/VectorToFloat",
+	"ImageProcessing/OutImage", "ImageProcessing/InChanne", "ImageProcessing/OutChanne", "ImageProcessing/InLayer",
+	"ImageProcessing/OutLayer",
+	"Maths/AddColor", "Maths/DivideColor", "Maths/MultiplyColor",
+	"Maths/RoundFloat", "Maths/MixColor", "Maths/CrossProduct", "Maths/MixFloat",
+	"Maths/SubtractFloat", "Maths/DotProduct", "Maths/Normalize", "Maths/AddVector",
+	"Maths/MultiplyFloat", "Maths/PowFloat", "Maths/InvertMatrix", "Maths/MatrixTransform",
+	"Maths/MixVector", "Maths/ScaleVector", "Maths/DivideFloat", "Maths/DivideVector",
+	"Maths/AddFloat", "Maths/SinFloat", "Maths/MultiplyVector", "Maths/SubtractVector",
+	"Maths/Length", "Maths/SubtractColor",
+	"Pattern/ColorRamp", "Pattern/PointNoise", "Pattern/FloatRamp", "Pattern/Noise",
+]
+
+# All these old shaders have been renamed, being moved out of their directory, and having a prefix added.
+for i in oldShaderNamesWithDir:
+	s = i.split( "/" )
+	assert len( s ) == 2
+	__nameMapping[i] = "gfr" + s[1]
+
+# A couple more shaders where the prefix works differently
+__nameMapping["Utility/__ColorToArray"] = "__gfrColorToArray"
+__nameMapping["Utility/__FloatToArray"] = "__gfrFloatToArray"
+__nameMapping["3delight/dlAOVGroupFour"] = "dlAOVGroupFour"
+
 def __loadShaderWrapper( originalLoadShader ) :
 
 	def loadRenamedShader( self, shaderName, **kwargs ) :
@@ -164,7 +200,7 @@ GafferOSL.OSLShader.loadShader = __loadShaderWrapper( GafferOSL.OSLShader.loadSh
 
 def __splineAliasForRamps( plug ) :
 
-	if plug.node()["name"].getValue() in [ "Pattern/ColorRamp", "Pattern/FloatRamp" ]:
+	if plug.node()["name"].getValue() in [ "gfrColorRamp", "gfrFloatRamp" ]:
 		return "ramp"
 
 	return None

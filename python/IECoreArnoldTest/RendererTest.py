@@ -399,8 +399,8 @@ class RendererTest( GafferTest.TestCase ) :
 
 		s = IECoreScene.ShaderNetwork(
 			shaders = {
-				"source" : IECoreScene.Shader( "Maths/MixColor", "osl:shader" ),
-				"output" : IECoreScene.Shader( "Maths/MixColor", "osl:shader", { "a" : imath.Color3f( 0 ) } ),
+				"source" : IECoreScene.Shader( "gfrMixColor", "osl:shader" ),
+				"output" : IECoreScene.Shader( "gfrMixColor", "osl:shader", { "a" : imath.Color3f( 0 ) } ),
 			},
 			connections = [
 				( ( "source", "out.r" ), ( "output", "a.g" ) ),
@@ -431,23 +431,23 @@ class RendererTest( GafferTest.TestCase ) :
 
 			pack = arnold.AiNodeGetLink( outputNode, "param_a" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( pack ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( pack, "shadername" ), "MaterialX/mx_pack_color" )
+			self.assertEqual( arnold.AiNodeGetStr( pack, "shadername" ), "mx_pack_color" )
 
 			swizzleR = arnold.AiNodeGetLink( pack, "param_in1" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( swizzleR ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( swizzleR, "shadername" ), "MaterialX/mx_swizzle_color_float" )
+			self.assertEqual( arnold.AiNodeGetStr( swizzleR, "shadername" ), "mx_swizzle_color_float" )
 			self.assertEqual( arnold.AiNodeGetStr( swizzleR, "param_channels" ), "b" )
 			swizzleRSource = arnold.AiNodeGetLink( swizzleR, "param_in" )
 
 			swizzleG = arnold.AiNodeGetLink( pack, "param_in2" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( swizzleG ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( swizzleG, "shadername" ), "MaterialX/mx_swizzle_color_float" )
+			self.assertEqual( arnold.AiNodeGetStr( swizzleG, "shadername" ), "mx_swizzle_color_float" )
 			self.assertEqual( arnold.AiNodeGetStr( swizzleG, "param_channels" ), "r" )
 			swizzleGSource = arnold.AiNodeGetLink( swizzleG, "param_in" )
 
 			swizzleB = arnold.AiNodeGetLink( pack, "param_in3" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( swizzleB ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( swizzleB, "shadername" ), "MaterialX/mx_swizzle_color_float" )
+			self.assertEqual( arnold.AiNodeGetStr( swizzleB, "shadername" ), "mx_swizzle_color_float" )
 			self.assertEqual( arnold.AiNodeGetStr( swizzleB, "param_channels" ), "g" )
 			swizzleBSource = arnold.AiNodeGetLink( swizzleG, "param_in" )
 
@@ -455,7 +455,7 @@ class RendererTest( GafferTest.TestCase ) :
 			self.assertReferSameNode( swizzleRSource, swizzleBSource )
 
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( swizzleRSource ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( swizzleRSource, "shadername" ), "Maths/MixColor" )
+			self.assertEqual( arnold.AiNodeGetStr( swizzleRSource, "shadername" ), "gfrMixColor" )
 
 	def testShaderInsideAssProcedural( self ) :
 
@@ -2468,16 +2468,16 @@ class RendererTest( GafferTest.TestCase ) :
 		network = IECoreScene.ShaderNetwork(
 			shaders = {
 				"globalsHandle" : IECoreScene.Shader(
-					"Utility/Globals",
+					"gfrGlobals",
 					"osl:shader",
 				),
 				"noiseHandle" : IECoreScene.Shader(
-					"Pattern/Noise",
+					"gfrNoise",
 					"osl:shader",
 					{ "scale" : 10.0 }
 				),
 				"rampHandle" : IECoreScene.Shader(
-					"Pattern/ColorRamp",
+					"gfrColorRamp",
 					"osl:shader",
 					{
 						"ramp" : IECore.RampfColor3f(
@@ -2492,7 +2492,7 @@ class RendererTest( GafferTest.TestCase ) :
 					}
 				),
 				"floatRampHandle" : IECoreScene.Shader(
-					"Pattern/FloatRamp",
+					"gfrFloatRamp",
 					"osl:shader",
 					{
 						"ramp" : IECore.Rampff(
@@ -2505,7 +2505,7 @@ class RendererTest( GafferTest.TestCase ) :
 					}
 				),
 				"rampWithInputsHandle" : IECoreScene.Shader(
-					"Pattern/ColorRamp",
+					"gfrColorRamp",
 					"osl:shader",
 					{
 						"ramp" : IECore.RampfColor3f(
@@ -2556,7 +2556,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 			ramp = arnold.AiNodeGetLink( switch, "input1" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( ramp ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( ramp, "shadername" ), "Pattern/ColorRamp" )
+			self.assertEqual( arnold.AiNodeGetStr( ramp, "shadername" ), "gfrColorRamp" )
 			self.assertEqual( arnold.AiNodeGetStr( ramp, "param_rampBasis" ), "bspline" )
 
 			rampPositions = arnold.AiNodeGetArray( ramp, "param_rampPositions" )
@@ -2581,7 +2581,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 			floatRamp = arnold.AiNodeGetLink( switch, "input3" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( floatRamp ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( floatRamp, "shadername" ), "Pattern/FloatRamp" )
+			self.assertEqual( arnold.AiNodeGetStr( floatRamp, "shadername" ), "gfrFloatRamp" )
 			self.assertEqual( arnold.AiNodeGetStr( floatRamp, "param_rampBasis" ), "linear" )
 
 			floatRampPositions = arnold.AiNodeGetArray( floatRamp, "param_rampPositions" )
@@ -2598,12 +2598,12 @@ class RendererTest( GafferTest.TestCase ) :
 
 			noise = arnold.AiNodeGetLink( switch, "input2" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( noise ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( noise, "shadername" ), "Pattern/Noise" )
+			self.assertEqual( arnold.AiNodeGetStr( noise, "shadername" ), "gfrNoise" )
 			self.assertEqual( arnold.AiNodeGetFlt( noise, "param_scale" ), 10.0 )
 
 			rampWithInputs = arnold.AiNodeGetLink( switch, "input4" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( rampWithInputs ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( rampWithInputs, "shadername" ), "Pattern/ColorRamp" )
+			self.assertEqual( arnold.AiNodeGetStr( rampWithInputs, "shadername" ), "gfrColorRamp" )
 			self.assertEqual( arnold.AiNodeGetStr( rampWithInputs, "param_rampBasis" ), "catmull-rom" )
 
 			rampWithInputsPositions = arnold.AiNodeGetArray( rampWithInputs, "param_rampPositions" )
@@ -2616,25 +2616,25 @@ class RendererTest( GafferTest.TestCase ) :
 
 			rampWithInputsAdapter = arnold.AiNodeGetLink( rampWithInputs, "param_rampValues" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( rampWithInputsAdapter ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( rampWithInputsAdapter, "shadername" ), "Utility/__ColorToArray" )
+			self.assertEqual( arnold.AiNodeGetStr( rampWithInputsAdapter, "shadername" ), "__gfrColorToArray" )
 			self.assertEqual( arnold.AiNodeGetRGB( rampWithInputsAdapter, "param_in2" ), arnold.AtRGB( 0.25, 0.25, 0.25 ) )
 			self.assertEqual( arnold.AiNodeGetRGB( rampWithInputsAdapter, "param_in3" ), arnold.AtRGB( 0.5, 0.5, 0.5 ) )
 
 			globalPInput0 = arnold.AiNodeGetLink( rampWithInputsAdapter, "param_in0" )
-			self.assertEqual( arnold.AiNodeGetStr( globalPInput0, "shadername" ), "Utility/Globals" )
+			self.assertEqual( arnold.AiNodeGetStr( globalPInput0, "shadername" ), "gfrGlobals" )
 
 			globalPInput1 = arnold.AiNodeGetLink( rampWithInputsAdapter, "param_in1" )
-			self.assertEqual( arnold.AiNodeGetStr( globalPInput1, "shadername" ), "Utility/Globals" )
+			self.assertEqual( arnold.AiNodeGetStr( globalPInput1, "shadername" ), "gfrGlobals" )
 
 			componentAdapterInput4 = arnold.AiNodeGetLink( rampWithInputsAdapter, "param_in4" )
-			self.assertEqual( arnold.AiNodeGetStr( componentAdapterInput4, "shadername" ), "MaterialX/mx_pack_color" )
+			self.assertEqual( arnold.AiNodeGetStr( componentAdapterInput4, "shadername" ), "mx_pack_color" )
 			globalVInput4 = arnold.AiNodeGetLink( componentAdapterInput4, "param_in2" )
-			self.assertEqual( arnold.AiNodeGetStr( globalVInput4, "shadername" ), "Utility/Globals" )
+			self.assertEqual( arnold.AiNodeGetStr( globalVInput4, "shadername" ), "gfrGlobals" )
 
 			componentAdapterInput5 = arnold.AiNodeGetLink( rampWithInputsAdapter, "param_in5" )
-			self.assertEqual( arnold.AiNodeGetStr( componentAdapterInput5, "shadername" ), "MaterialX/mx_pack_color" )
+			self.assertEqual( arnold.AiNodeGetStr( componentAdapterInput5, "shadername" ), "mx_pack_color" )
 			globalVInput5 = arnold.AiNodeGetLink( componentAdapterInput5, "param_in2" )
-			self.assertEqual( arnold.AiNodeGetStr( globalVInput5, "shadername" ), "Utility/Globals" )
+			self.assertEqual( arnold.AiNodeGetStr( globalVInput5, "shadername" ), "gfrGlobals" )
 
 
 	def testPureOSLShaders( self ) :
@@ -2645,7 +2645,7 @@ class RendererTest( GafferTest.TestCase ) :
 			str( self.temporaryDirectory() / "test.ass" )
 		)
 
-		network = IECoreScene.ShaderNetwork( { "output" : IECoreScene.Shader( "Pattern/Noise", "osl:shader" ) }, output = ( "output", "out" ) )
+		network = IECoreScene.ShaderNetwork( { "output" : IECoreScene.Shader( "gfrNoise", "osl:shader" ) }, output = ( "output", "out" ) )
 
 		o = r.object(
 			"testPlane",
@@ -2667,7 +2667,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 			noise = arnold.AiNodeGetPtr( n, "shader" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( noise ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( noise, "shadername" ), "Pattern/Noise" )
+			self.assertEqual( arnold.AiNodeGetStr( noise, "shadername" ), "gfrNoise" )
 
 	def testOSLMultipleOutputs( self ) :
 
@@ -2680,13 +2680,13 @@ class RendererTest( GafferTest.TestCase ) :
 		network = IECoreScene.ShaderNetwork(
 			shaders = {
 				"colorToFloatHandle" : IECoreScene.Shader(
-					"Conversion/ColorToFloat",
+					"gfrColorToFloat",
 					"osl:shader",
 					{
 						"c" : imath.Color3f( 0.1, 0.2, 0.3 ),
 					}
 				),
-				"output" : IECoreScene.Shader( "Conversion/FloatToColor", "osl:shader" ),
+				"output" : IECoreScene.Shader( "gfrFloatToColor", "osl:shader" ),
 			},
 			connections = [
 				( ( "colorToFloatHandle", "r" ), ( "output", "r" ) ),
@@ -2712,7 +2712,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 			floatToColor = arnold.AiNodeGetPtr( n, "shader" )
 			self.assertEqual( arnold.AiNodeEntryGetName( arnold.AiNodeGetNodeEntry( floatToColor ) ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( floatToColor, "shadername" ), "Conversion/FloatToColor" )
+			self.assertEqual( arnold.AiNodeGetStr( floatToColor, "shadername" ), "gfrFloatToColor" )
 
 			outputIndex = ctypes.c_int()
 			outputComponent = ctypes.c_int()
@@ -2720,7 +2720,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 			colorToFloatNodeEntry = arnold.AiNodeGetNodeEntry( colorToFloatR )
 			self.assertEqual( arnold.AiNodeEntryGetName( colorToFloatNodeEntry ), "osl" )
-			self.assertEqual( arnold.AiNodeGetStr( colorToFloatR, "shadername" ), "Conversion/ColorToFloat" )
+			self.assertEqual( arnold.AiNodeGetStr( colorToFloatR, "shadername" ), "gfrColorToFloat" )
 			self.assertEqual( arnold.AiNodeGetRGB( colorToFloatR, "param_c" ), arnold.AtRGB( 0.1, 0.2, 0.3 ) )
 
 			self.assertEqual( arnold.AiParamGetName( arnold.AiNodeEntryGetOutput( colorToFloatNodeEntry, outputIndex.value ) ), "param_r" )
@@ -4930,7 +4930,7 @@ class RendererTest( GafferTest.TestCase ) :
 				"ai:surface" : IECoreScene.ShaderNetwork(
 					shaders = {
 						"standardSurface" : IECoreScene.Shader( "standard_surface" ),
-						"colorSwitch" : IECoreScene.Shader( "Utility/SwitchColor", "osl:shader" ),
+						"colorSwitch" : IECoreScene.Shader( "gfrSwitchColor", "osl:shader" ),
 					},
 					connections = [
 						( ( "colorSwitch", "out" ), ( "standardSurface", "base_color" ) ),

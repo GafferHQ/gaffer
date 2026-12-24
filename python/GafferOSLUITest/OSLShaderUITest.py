@@ -77,7 +77,7 @@ class OSLShaderUITest( GafferOSLTest.OSLTestCase ) :
 	def testParameterUserDefaults( self ) :
 
 		s = GafferOSL.OSLShader()
-		s.loadShader( "ObjectProcessing/InFloat" )
+		s.loadShader( "gfrInFloat" )
 
 		self.assertEqual( s["parameters"]["name"].getValue(), "u" )
 		self.assertEqual( s["parameters"]["defaultValue"].getValue(), 0 )
@@ -87,8 +87,8 @@ class OSLShaderUITest( GafferOSLTest.OSLTestCase ) :
 		self.assertEqual( s["parameters"]["name"].getValue(), "u" )
 		self.assertEqual( s["parameters"]["defaultValue"].getValue(), 0 )
 
-		Gaffer.Metadata.registerValue( "osl:shader:ObjectProcessing/InFloat:name", "userDefault", "xx" )
-		Gaffer.Metadata.registerValue( "osl:shader:ObjectProcessing/InFloat:defaultValue", "userDefault", 1 )
+		Gaffer.Metadata.registerValue( "osl:shader:gfrInFloat:name", "userDefault", "xx" )
+		Gaffer.Metadata.registerValue( "osl:shader:gfrInFloat:defaultValue", "userDefault", 1 )
 
 		Gaffer.NodeAlgo.applyUserDefaults( s )
 
@@ -98,17 +98,17 @@ class OSLShaderUITest( GafferOSLTest.OSLTestCase ) :
 	def testRampParameterUserDefaults( self ) :
 
 		Gaffer.Metadata.registerValue(
-			"osl:shader:Pattern/ColorRamp:ramp.interpolation", "userDefault",
+			"osl:shader:gfrColorRamp:ramp.interpolation", "userDefault",
 			IECore.RampInterpolation.Linear
 		)
 
 		s = GafferOSL.OSLShader()
-		s.loadShader( "Pattern/ColorRamp" )
+		s.loadShader( "gfrColorRamp" )
 		Gaffer.NodeAlgo.applyUserDefaults( s )
 		self.assertEqual( s["parameters"]["ramp"]["interpolation"].getValue(), IECore.RampInterpolation.Linear )
 
 		Gaffer.Metadata.registerValue(
-			"osl:shader:Pattern/ColorRamp:ramp.interpolation", "userDefault",
+			"osl:shader:gfrColorRamp:ramp.interpolation", "userDefault",
 			IECore.RampInterpolation.MonotoneCubic
 		)
 		Gaffer.NodeAlgo.applyUserDefaults( s )
@@ -159,6 +159,6 @@ class OSLShaderUITest( GafferOSLTest.OSLTestCase ) :
 
 	def tearDown( self ) :
 
-		Gaffer.Metadata.deregisterValue( "osl:shader:ObjectProcessing/InFloat:name", "userDefault" )
-		Gaffer.Metadata.deregisterValue( "osl:shader:ObjectProcessing/InFloat:defaultValue", "userDefault" )
-		Gaffer.Metadata.deregisterValue( "osl:shader:Pattern/ColorRamp:ramp.interpolation", "userDefault" )
+		Gaffer.Metadata.deregisterValue( "osl:shader:gfrInFloat:name", "userDefault" )
+		Gaffer.Metadata.deregisterValue( "osl:shader:gfrInFloat:defaultValue", "userDefault" )
+		Gaffer.Metadata.deregisterValue( "osl:shader:gfrColorRamp:ramp.interpolation", "userDefault" )

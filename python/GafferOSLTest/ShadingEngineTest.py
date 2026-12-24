@@ -586,8 +586,8 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 
 		e = GafferOSL.ShadingEngine( IECoreScene.ShaderNetwork(
 			shaders = {
-				"globals" : IECoreScene.Shader( "Utility/Globals", "osl:shader" ),
-				"constant" : IECoreScene.Shader( "Surface/Constant", "osl:surface" ),
+				"globals" : IECoreScene.Shader( "gfrGlobals", "osl:shader" ),
+				"constant" : IECoreScene.Shader( "gfrConstant", "osl:surface" ),
 			},
 			connections = [
 				( ( "globals", "globalP" ), ( "constant", "Cs" ) )
@@ -637,7 +637,7 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 				shaders = {
 					"image1" : IECoreScene.Shader( "aiImage", "shader", {} ),
 					"image2" : IECoreScene.Shader( "aiImage", "shader", {} ),
-					"output" : IECoreScene.Shader( "Surface/Constant", "osl:surface", {} ),
+					"output" : IECoreScene.Shader( "gfrConstant", "osl:surface", {} ),
 				},
 				connections = [
 					( ( "image1", "" ), ( "output", "p1" ) ),
@@ -942,13 +942,13 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 		e = GafferOSL.ShadingEngine( IECoreScene.ShaderNetwork(
 			shaders = {
 				"color1" : IECoreScene.Shader(
-					"Maths/MixColor", "osl:shader",
+					"gfrMixColor", "osl:shader",
 					{
 						"a" : imath.Color3f( 1, 0, 0 ),
 					}
 				),
-				"color2" : IECoreScene.Shader( "Maths/MixColor", "osl:shader" ),
-				"output" : IECoreScene.Shader( "Surface/Constant", "osl:surface" ),
+				"color2" : IECoreScene.Shader( "gfrMixColor", "osl:shader" ),
+				"output" : IECoreScene.Shader( "gfrConstant", "osl:surface" ),
 			},
 			connections = [
 				( ( "color1", "out.r" ), ( "color2", "a.g" ) ),
@@ -968,7 +968,7 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 		e = GafferOSL.ShadingEngine( IECoreScene.ShaderNetwork(
 			shaders = {
 				"outPoint" : IECoreScene.Shader(
-					"ObjectProcessing/OutPoint", "osl:shader",
+					"gfrOutPoint", "osl:shader",
 					{
 						"name" : "P"
 					}
@@ -986,7 +986,7 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 		e = GafferOSL.ShadingEngine( IECoreScene.ShaderNetwork(
 			shaders = {
 				"outPoint" : IECoreScene.Shader(
-					"ObjectProcessing/OutPoint", "osl:shader",
+					"gfrOutPoint", "osl:shader",
 					{
 						"name" : "notP"
 					}
@@ -1026,9 +1026,9 @@ class ShadingEngineTest( GafferOSLTest.OSLTestCase ) :
 
 		e = GafferOSL.ShadingEngine( IECoreScene.ShaderNetwork(
 			shaders = {
-				"globals" : IECoreScene.Shader( "Utility/Globals", "osl:shader" ),
-				"compareFloat" : IECoreScene.Shader( "Utility/CompareFloat", "osl:shader" ),
-				"output" : IECoreScene.Shader( "Surface/Constant", "osl:surface" )
+				"globals" : IECoreScene.Shader( "gfrGlobals", "osl:shader" ),
+				"compareFloat" : IECoreScene.Shader( "gfrCompareFloat", "osl:shader" ),
+				"output" : IECoreScene.Shader( "gfrConstant", "osl:surface" )
 			},
 			connections = [
 				( ( "globals", "globalU" ), ( "compareFloat", "a" ) ),

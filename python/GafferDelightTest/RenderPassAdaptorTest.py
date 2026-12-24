@@ -73,5 +73,5 @@ class RenderPassAdaptorTest( GafferSceneTest.RenderPassAdaptorTest ) :
 	def _createFlatShader( self ) :
 
 		shader = GafferOSL.OSLShader()
-		shader.loadShader( "Surface/Constant" )
+		shader.loadShader( "gfrConstant" )
 		return shader, shader["parameters"]["Cs"]

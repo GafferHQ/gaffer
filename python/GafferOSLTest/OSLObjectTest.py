@@ -66,23 +66,23 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# shading network to swap x and y
 
 		inPoint = GafferOSL.OSLShader()
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		vectorToFloat = GafferOSL.OSLShader()
-		vectorToFloat.loadShader( "Conversion/VectorToFloat" )
+		vectorToFloat.loadShader( "gfrVectorToFloat" )
 		vectorToFloat["parameters"]["p"].setInput( inPoint["out"]["value"] )
 
 		floatToVector = GafferOSL.OSLShader()
-		floatToVector.loadShader( "Conversion/FloatToVector" )
+		floatToVector.loadShader( "gfrFloatToVector" )
 		floatToVector["parameters"]["x"].setInput( vectorToFloat["out"]["y"] )
 		floatToVector["parameters"]["y"].setInput( vectorToFloat["out"]["x"] )
 
 		outPoint = GafferOSL.OSLShader()
-		outPoint.loadShader( "ObjectProcessing/OutPoint" )
+		outPoint.loadShader( "gfrOutPoint" )
 		outPoint["parameters"]["value"].setInput( floatToVector["out"]["p"] )
 
 		primVarShader = GafferOSL.OSLShader()
-		primVarShader.loadShader( "ObjectProcessing/OutObject" )
+		primVarShader.loadShader( "gfrOutObject" )
 		primVarShader["parameters"]["in0"].setInput( outPoint["out"]["primitiveVariable"] )
 
 		o["shader"].setInput( primVarShader["out"]["out"] )
@@ -115,7 +115,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# shading network to swap x and y
 
 		inPoint = GafferOSL.OSLShader()
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		code = GafferOSL.OSLCode()
 		code["parameters"].addChild( Gaffer.V3fPlug( "in" ) )
@@ -126,17 +126,17 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		code["parameters"]["in"].setInput( inPoint["out"]["value"] )
 
 		outTransformed = GafferOSL.OSLShader()
-		outTransformed.loadShader( "ObjectProcessing/OutColor" )
+		outTransformed.loadShader( "gfrOutColor" )
 		outTransformed["parameters"]["name"].setValue( 'transformed' )
 		outTransformed["parameters"]["value"].setInput( code["out"]["transformed"] )
 
 		outTransformedBack = GafferOSL.OSLShader()
-		outTransformedBack.loadShader( "ObjectProcessing/OutColor" )
+		outTransformedBack.loadShader( "gfrOutColor" )
 		outTransformedBack["parameters"]["name"].setValue( 'transformedBack' )
 		outTransformedBack["parameters"]["value"].setInput( code["out"]["transformedBack"] )
 
 		primVarShader = GafferOSL.OSLShader()
-		primVarShader.loadShader( "ObjectProcessing/OutObject" )
+		primVarShader.loadShader( "gfrOutObject" )
 		primVarShader["parameters"]["in0"].setInput( outTransformed["out"]["primitiveVariable"] )
 		primVarShader["parameters"]["in1"].setInput( outTransformedBack["out"]["primitiveVariable"] )
 
@@ -182,12 +182,12 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 	def testPrimitiveVariableWithZeroValue( self ) :
 
 		outPoint = GafferOSL.OSLShader()
-		outPoint.loadShader( "ObjectProcessing/OutPoint" )
+		outPoint.loadShader( "gfrOutPoint" )
 		outPoint["parameters"]["name"].setValue( "velocity" )
 		outPoint["parameters"]["value"].setValue( imath.V3f( 0 ) )
 
 		primVarShader = GafferOSL.OSLShader()
-		primVarShader.loadShader( "ObjectProcessing/OutObject" )
+		primVarShader.loadShader( "gfrOutObject" )
 		primVarShader["parameters"]["in0"].setInput( outPoint["out"]["primitiveVariable"] )
 
 		p = GafferScene.Plane()
@@ -209,7 +209,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		o = GafferOSL.OSLObject()
 		s = GafferOSL.OSLShader()
-		s.loadShader( "ObjectProcessing/OutObject" )
+		s.loadShader( "gfrOutObject" )
 
 		cs = GafferTest.CapturingSlot( o.plugDirtiedSignal() )
 
@@ -234,7 +234,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		s["r"].load( self.temporaryDirectory() / "test.grf" )
 
 		s["s"] = GafferOSL.OSLShader()
-		s["s"].loadShader( "ObjectProcessing/OutObject" )
+		s["s"].loadShader( "gfrOutObject" )
 
 		s["r"]["p"].setInput( s["s"]["out"]["out"] )
 
@@ -261,25 +261,25 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		inPoint = GafferOSL.OSLShader( "InPoint" )
 		s.addChild( inPoint )
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		addVector = GafferOSL.OSLShader( "AddVector" )
 		s.addChild( addVector )
-		addVector.loadShader( "Maths/AddVector" )
+		addVector.loadShader( "gfrAddVector" )
 		addVector["parameters"]["b"].setValue( imath.V3f( 1, 2, 3 ) )
 
 		addVector["parameters"]["a"].setInput( inPoint["out"]["value"] )
 
 		outPoint = GafferOSL.OSLShader( "OutPoint" )
 		s.addChild( outPoint )
-		outPoint.loadShader( "ObjectProcessing/OutPoint" )
+		outPoint.loadShader( "gfrOutPoint" )
 		outPoint['parameters']['name'].setValue("P_copy")
 
 		outPoint["parameters"]["value"].setInput( addVector["out"]["out"] )
 
 		outObject = GafferOSL.OSLShader( "OutObject" )
 		s.addChild( outObject )
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outPoint["out"]["primitiveVariable"] )
 
 		o["shader"].setInput( outObject["out"]["out"] )
@@ -321,16 +321,16 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		o['interpolation'].setValue( IECoreScene.PrimitiveVariable.Interpolation.Vertex )
 
 		s["inUV"] = GafferOSL.OSLShader()
-		s["inUV"].loadShader( "ObjectProcessing/InVector" )
+		s["inUV"].loadShader( "gfrInVector" )
 		s["inUV"]["parameters"]["name"].setValue( "uv" )
 
 		s["outColor"] = GafferOSL.OSLShader()
-		s["outColor"].loadShader( "ObjectProcessing/OutColor" )
+		s["outColor"].loadShader( "gfrOutColor" )
 		s["outColor"]["parameters"]["value"].setInput( s["inUV"]["out"]["value"] )
 		s["outColor"]["parameters"]["name"].setValue( "c" )
 
 		s["outObject"] = GafferOSL.OSLShader()
-		s["outObject"].loadShader( "ObjectProcessing/OutObject" )
+		s["outObject"].loadShader( "gfrOutObject" )
 		s["outObject"]["parameters"]["in0"].setInput( s["outColor"]["out"]["primitiveVariable"] )
 
 		o["shader"].setInput( s["outObject"]["out"]["out"] )
@@ -385,20 +385,20 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		inConstFoo = GafferOSL.OSLShader( "InFloat" )
 		s.addChild( inConstFoo )
-		inConstFoo.loadShader( "ObjectProcessing/InFloat" )
+		inConstFoo.loadShader( "gfrInFloat" )
 		inConstFoo['parameters']['name'].setValue('const_foo')
 
 
 		outFloat = GafferOSL.OSLShader( "OutFloat" )
 		s.addChild( outFloat )
-		outFloat.loadShader( "ObjectProcessing/OutFloat" )
+		outFloat.loadShader( "gfrOutFloat" )
 		outFloat['parameters']['name'].setValue("out_foo")
 
 		outFloat["parameters"]["value"].setInput( inConstFoo["out"]["value"] )
 
 		outObject = GafferOSL.OSLShader( "OutObject" )
 		s.addChild( outObject )
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outFloat["out"]["primitiveVariable"] )
 
 		o["shader"].setInput( outObject["out"]["out"] )
@@ -432,13 +432,13 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		oslObject['in'].setInput( objectToScene["out"] )
 
 		inPoint = GafferOSL.OSLShader( "InPoint" )
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		outPoint = GafferOSL.OSLShader( "OutPoint" )
-		outPoint.loadShader( "ObjectProcessing/OutPoint" )
+		outPoint.loadShader( "gfrOutPoint" )
 
 		outObject = GafferOSL.OSLShader( "OutObject" )
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 
 		oslObject["shader"].setInput( outObject["out"]["out"] )
 
@@ -473,7 +473,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		outColor["code"].setValue( 'c = outColor( "Cs", texture( "{}", u, v ) )'.format( textureFileName.as_posix() ) )
 
 		outObject = GafferOSL.OSLShader()
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outColor["out"]["c"] )
 
 		plane = GafferScene.Plane()
@@ -517,12 +517,12 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		outMatrix = GafferOSL.OSLShader( "OutMatrix" )
 		s.addChild( outMatrix )
-		outMatrix.loadShader( "ObjectProcessing/OutMatrix" )
+		outMatrix.loadShader( "gfrOutMatrix" )
 		outMatrix['parameters']['name'].setValue( "out_foo" )
 
 		inInt = GafferOSL.OSLShader( "InInt" )
 		s.addChild( inInt )
-		inInt.loadShader( "ObjectProcessing/InInt" )
+		inInt.loadShader( "gfrInInt" )
 
 		oslCode = GafferOSL.OSLCode( "OSLCode" )
 		oslCode["code"].setValue( 'outMat = matrix(inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex, inIndex);' )
@@ -537,7 +537,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		outObject = GafferOSL.OSLShader( "OutObject" )
 		s.addChild( outObject )
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outMatrix["out"]["primitiveVariable"] )
 
 		o["shader"].setInput( outObject["out"]["out"] )
@@ -549,18 +549,18 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# check we can read the matrix44 primvar by reading and writing as out_foo2
 		inMatrix = GafferOSL.OSLShader( "InMatrix" )
 		s.addChild( inMatrix  )
-		inMatrix.loadShader( "ObjectProcessing/InMatrix" )
+		inMatrix.loadShader( "gfrInMatrix" )
 		inMatrix["parameters"]["name"].setValue( 'out_foo' )
 
 		outMatrix2 = GafferOSL.OSLShader( "OutMatrix" )
 		s.addChild( outMatrix2 )
-		outMatrix2.loadShader( "ObjectProcessing/OutMatrix" )
+		outMatrix2.loadShader( "gfrOutMatrix" )
 		outMatrix2["parameters"]["name"].setValue( 'out_foo2' )
 		outMatrix2["parameters"]["value"].setInput( inMatrix["out"]["value"] )
 
 		outObject2 = GafferOSL.OSLShader( "OutObject" )
 		s.addChild( outObject2 )
-		outObject2.loadShader( "ObjectProcessing/OutObject" )
+		outObject2.loadShader( "gfrOutObject" )
 		outObject2["parameters"]["in0"].setInput( outMatrix2["out"]["primitiveVariable"] )
 
 		o2 = GafferOSL.OSLObject()
@@ -584,10 +584,10 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		pathFilter["paths"].setValue( IECore.StringVectorData( ['/plane'] ) )
 
 		outString = GafferOSL.OSLShader( "OutString" )
-		outString.loadShader( "ObjectProcessing/OutString" )
+		outString.loadShader( "gfrOutString" )
 
 		outObject = GafferOSL.OSLShader( "OutObject" )
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 
 		oslCode = GafferOSL.OSLCode( "OSLCode" )
 
@@ -631,7 +631,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 
 		s = Gaffer.ScriptNode()
 		s['shader'] = GafferOSL.OSLShader()
-		s['shader'].loadShader( "ObjectProcessing/OutObject" )
+		s['shader'].loadShader( "gfrOutObject" )
 		s['object'] = GafferOSL.OSLObject()
 		s['object']['shader'].setInput( s['shader']['out']['out'] )
 		self.assertEqual( s['object']['primitiveVariables']['legacyClosure']["value"].getInput(), s['shader']['out']['out'] )
@@ -646,7 +646,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		s3 = Gaffer.ScriptNode()
 		s3['object'] = GafferOSL.OSLObject()
 		s3['shader'] = GafferOSL.OSLShader()
-		s3['shader'].loadShader( "ObjectProcessing/OutObject" )
+		s3['shader'].loadShader( "gfrOutObject" )
 		s3['object']['shader'].setInput( s3['shader']['out']['out'] )
 		self.assertEqual( s3['object']['primitiveVariables']['legacyClosure']["value"].getInput(), s3['shader']['out']['out'] )
 
@@ -660,14 +660,14 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		plane = GafferScene.Plane()
 
 		inPoint = GafferOSL.OSLShader()
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		outUV = GafferOSL.OSLShader()
-		outUV.loadShader( "ObjectProcessing/OutUV" )
+		outUV.loadShader( "gfrOutUV" )
 		outUV["parameters"]["value"].setInput( inPoint["out"]["value"] )
 
 		outObject = GafferOSL.OSLShader()
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outUV["out"]["primitiveVariable"] )
 
 		filter = GafferScene.PathFilter()
@@ -707,15 +707,15 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# Shading network to read primitive variable in and copy to Color3fVectorData Cs
 
 		inColor = GafferOSL.OSLShader()
-		inColor.loadShader( "ObjectProcessing/InColor" )
+		inColor.loadShader( "gfrInColor" )
 		inColor["parameters"]["name"].setValue( "myColor4" )
 
 		outColor = GafferOSL.OSLShader()
-		outColor.loadShader( "ObjectProcessing/OutColor" )
+		outColor.loadShader( "gfrOutColor" )
 		outColor["parameters"]["value"].setInput( inColor["out"]["value"] )
 
 		outObject = GafferOSL.OSLShader()
-		outObject.loadShader( "ObjectProcessing/OutObject" )
+		outObject.loadShader( "gfrOutObject" )
 		outObject["parameters"]["in0"].setInput( outColor["out"]["primitiveVariable"] )
 
 		# OSLObject node to apply network
@@ -746,10 +746,10 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# Network to assign the existence of "scene:path" as a primvar called "id"
 
 		script["outInt"] = GafferOSL.OSLShader()
-		script["outInt"].loadShader( "ObjectProcessing/OutInt" )
+		script["outInt"].loadShader( "gfrOutInt" )
 
 		script["outObject"] = GafferOSL.OSLShader()
-		script["outObject"].loadShader( "ObjectProcessing/OutObject" )
+		script["outObject"].loadShader( "gfrOutObject" )
 		script["outObject"]["parameters"]["in0"].setInput( script["outInt"]["out"]["primitiveVariable"] )
 
 		script["expression"] = Gaffer.Expression()
@@ -905,7 +905,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		# shading network to output attributes as formatted string.
 
 		inPoint = GafferOSL.OSLShader()
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		code = GafferOSL.OSLCode()
 		code["out"].addChild( Gaffer.StringPlug( "testString", direction = Gaffer.Plug.Direction.Out ) )
@@ -984,7 +984,7 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 			"""
 		) )
 		c = GafferOSL.OSLShader()
-		c.loadShader( "Surface/Constant" )
+		c.loadShader( "gfrConstant" )
 		s = GafferScene.ShaderAssignment()
 		s["shader"].setInput( c["out"] )
 		s["filter"].setInput( f["out"] )
@@ -1134,10 +1134,10 @@ class OSLObjectTest( GafferOSLTest.OSLTestCase ) :
 		planeFilter["paths"].setValue( IECore.StringVectorData( [ "/plane" ] ) )
 
 		inPoint = GafferOSL.OSLShader()
-		inPoint.loadShader( "ObjectProcessing/InPoint" )
+		inPoint.loadShader( "gfrInPoint" )
 
 		multiplyVector = GafferOSL.OSLShader()
-		multiplyVector.loadShader( "Maths/MultiplyVector" )
+		multiplyVector.loadShader( "gfrMultiplyVector" )
 		multiplyVector["parameters"]["a"].setInput( inPoint["out"]["value"] )
 		multiplyVector["parameters"]["b"].setValue( imath.V3f( 2 ) )
 

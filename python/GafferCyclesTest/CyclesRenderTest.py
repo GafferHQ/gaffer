@@ -122,3 +122,9 @@ class CyclesRenderTest( GafferSceneTest.RenderTest ) :
 	def testInstanceIDOutput( self ) :
 
 		pass
+
+	@unittest.skip( "Cycles backend doesn't support ramps" )
+	def testLegacyOSLShaders( self ) :
+
+		pass
+

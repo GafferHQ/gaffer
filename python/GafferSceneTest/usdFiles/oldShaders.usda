@@ -1,0 +1,376 @@
+#usda 1.0
+
+def Mesh "cube" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    float3[] extent.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)],
+    }
+    token faceVaryingLinearInterpolation.timeSamples = {
+        1.0000000298023224: "cornersPlus1",
+    }
+    int[] faceVertexCounts.timeSamples = {
+        1.0000000298023224: [4, 4, 4, 4, 4, 4],
+    }
+    int[] faceVertexIndices.timeSamples = {
+        1.0000000298023224: [3, 2, 1, 0, 1, 2, 5, 4, 4, 5, 7, 6, 6, 7, 3, 0, 2, 3, 7, 5, 0, 1, 4, 6],
+    }
+    token interpolateBoundary.timeSamples = {
+        1.0000000298023224: "edgeAndCorner",
+    }
+    rel material:binding = </cube/materials/material_9caee23eaa2d15e4d1aea6d471297fae>
+    point3f[] points.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, -0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, 0.5), (-0.5, 0.5, 0.5)],
+    }
+    normal3f[] primvars:normals (
+        interpolation = "faceVarying"
+    )
+    normal3f[] primvars:normals.timeSamples = {
+        1.0000000298023224: [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)],
+    }
+    int[] primvars:normals:indices = [1, 1, 1, 1, 4, 4, 4, 4, 0, 0, 0, 0, 5, 5, 5, 5, 2, 2, 2, 2, 3, 3, 3, 3]
+    texCoord2f[] primvars:st (
+        interpolation = "faceVarying"
+    )
+    texCoord2f[] primvars:st.timeSamples = {
+        1.0000000298023224: [(0.375, 0), (0.625, 0), (0.375, 0.25), (0.625, 0.25), (0.375, 0.5), (0.625, 0.5), (0.375, 0.75), (0.625, 0.75), (0.375, 1), (0.625, 1), (0.125, 0), (0.875, 0), (0.125, 0.25), (0.875, 0.25)],
+    }
+    int[] primvars:st:indices = [4, 5, 7, 6, 11, 13, 3, 1, 1, 3, 2, 0, 0, 2, 12, 10, 5, 4, 2, 3, 6, 7, 9, 8]
+    uniform token subdivisionScheme = "none"
+    token triangleSubdivisionRule.timeSamples = {
+        1.0000000298023224: "catmullClark",
+    }
+    matrix4d xformOp:transform.timeSamples = {
+        1.0000000298023224: ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-0.5, -0.5, 0, 1) ),
+    }
+    uniform token[] xformOpOrder = ["xformOp:transform"]
+
+    def Scope "materials" (
+        cortex_autoMaterials = true
+    )
+    {
+        def Material "material_9caee23eaa2d15e4d1aea6d471297fae"
+        {
+            token outputs:osl:surface.connect = </cube/materials/material_9caee23eaa2d15e4d1aea6d471297fae/osl_surface_shaders/RemapColor.outputs:out>
+
+            def Scope "osl_surface_shaders"
+            {
+                def Shader "RemapColor" (
+                    customData = {
+                        dictionary cortex = {
+                            dictionary blindData = {
+                                float3 "gaffer:nodeColor" = (0, 0, 0)
+                                string "gaffer:nodeName" = "RemapColor"
+                                string label = "RemapColor"
+                            }
+                        }
+                    }
+                )
+                {
+                    uniform token info:id = "osl:Utility/RemapColor"
+                    int inputs:clampMax = 0
+                    int inputs:clampMin = 0
+                    color3f inputs:in = (0.5, 0.5, 0.5)
+                    color3f inputs:maxIn = (1, 0.75, 1)
+                    color3f inputs:maxOut = (1, 1, 0.5)
+                    color3f inputs:minIn = (0, 0, 0)
+                    color3f inputs:minOut = (0.5, 0, 0)
+                    token outputs:out
+                }
+            }
+        }
+    }
+}
+
+def Mesh "cube1" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    float3[] extent.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)],
+    }
+    token faceVaryingLinearInterpolation.timeSamples = {
+        1.0000000298023224: "cornersPlus1",
+    }
+    int[] faceVertexCounts.timeSamples = {
+        1.0000000298023224: [4, 4, 4, 4, 4, 4],
+    }
+    int[] faceVertexIndices.timeSamples = {
+        1.0000000298023224: [3, 2, 1, 0, 1, 2, 5, 4, 4, 5, 7, 6, 6, 7, 3, 0, 2, 3, 7, 5, 0, 1, 4, 6],
+    }
+    token interpolateBoundary.timeSamples = {
+        1.0000000298023224: "edgeAndCorner",
+    }
+    rel material:binding = </cube1/materials/material_c12c2adee56641bb0cb91f183b5fd9a5>
+    point3f[] points.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, -0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, 0.5), (-0.5, 0.5, 0.5)],
+    }
+    normal3f[] primvars:normals (
+        interpolation = "faceVarying"
+    )
+    normal3f[] primvars:normals.timeSamples = {
+        1.0000000298023224: [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)],
+    }
+    int[] primvars:normals:indices = [1, 1, 1, 1, 4, 4, 4, 4, 0, 0, 0, 0, 5, 5, 5, 5, 2, 2, 2, 2, 3, 3, 3, 3]
+    texCoord2f[] primvars:st (
+        interpolation = "faceVarying"
+    )
+    texCoord2f[] primvars:st.timeSamples = {
+        1.0000000298023224: [(0.375, 0), (0.625, 0), (0.375, 0.25), (0.625, 0.25), (0.375, 0.5), (0.625, 0.5), (0.375, 0.75), (0.625, 0.75), (0.375, 1), (0.625, 1), (0.125, 0), (0.875, 0), (0.125, 0.25), (0.875, 0.25)],
+    }
+    int[] primvars:st:indices = [4, 5, 7, 6, 11, 13, 3, 1, 1, 3, 2, 0, 0, 2, 12, 10, 5, 4, 2, 3, 6, 7, 9, 8]
+    uniform token subdivisionScheme = "none"
+    token triangleSubdivisionRule.timeSamples = {
+        1.0000000298023224: "catmullClark",
+    }
+    matrix4d xformOp:transform.timeSamples = {
+        1.0000000298023224: ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (-0.5, 0.5, 0, 1) ),
+    }
+    uniform token[] xformOpOrder = ["xformOp:transform"]
+
+    def Scope "materials" (
+        cortex_autoMaterials = true
+    )
+    {
+        def Material "material_c12c2adee56641bb0cb91f183b5fd9a5"
+        {
+            token outputs:osl:surface.connect = </cube1/materials/material_c12c2adee56641bb0cb91f183b5fd9a5/osl_surface_shaders/FloatToColor.outputs:c>
+
+            def Scope "osl_surface_shaders"
+            {
+                def Shader "FloatToColor" (
+                    customData = {
+                        dictionary cortex = {
+                            dictionary blindData = {
+                                float3 "gaffer:nodeColor" = (0, 0, 0)
+                                string "gaffer:nodeName" = "FloatToColor"
+                                string label = "FloatToColor"
+                            }
+                        }
+                    }
+                )
+                {
+                    uniform token info:id = "osl:Conversion/FloatToColor"
+                    float inputs:b = 0.3
+                    float inputs:g = 0.2
+                    float inputs:r = 0.1
+                    token outputs:c
+                }
+            }
+        }
+    }
+}
+
+def Mesh "cube2" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    float3[] extent.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)],
+    }
+    token faceVaryingLinearInterpolation.timeSamples = {
+        1.0000000298023224: "cornersPlus1",
+    }
+    int[] faceVertexCounts.timeSamples = {
+        1.0000000298023224: [4, 4, 4, 4, 4, 4],
+    }
+    int[] faceVertexIndices.timeSamples = {
+        1.0000000298023224: [3, 2, 1, 0, 1, 2, 5, 4, 4, 5, 7, 6, 6, 7, 3, 0, 2, 3, 7, 5, 0, 1, 4, 6],
+    }
+    token interpolateBoundary.timeSamples = {
+        1.0000000298023224: "edgeAndCorner",
+    }
+    rel material:binding = </cube2/materials/material_959a9391524ca02686a5bfd8df56a66b>
+    point3f[] points.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, -0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, 0.5), (-0.5, 0.5, 0.5)],
+    }
+    normal3f[] primvars:normals (
+        interpolation = "faceVarying"
+    )
+    normal3f[] primvars:normals.timeSamples = {
+        1.0000000298023224: [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)],
+    }
+    int[] primvars:normals:indices = [1, 1, 1, 1, 4, 4, 4, 4, 0, 0, 0, 0, 5, 5, 5, 5, 2, 2, 2, 2, 3, 3, 3, 3]
+    texCoord2f[] primvars:st (
+        interpolation = "faceVarying"
+    )
+    texCoord2f[] primvars:st.timeSamples = {
+        1.0000000298023224: [(0.375, 0), (0.625, 0), (0.375, 0.25), (0.625, 0.25), (0.375, 0.5), (0.625, 0.5), (0.375, 0.75), (0.625, 0.75), (0.375, 1), (0.625, 1), (0.125, 0), (0.875, 0), (0.125, 0.25), (0.875, 0.25)],
+    }
+    int[] primvars:st:indices = [4, 5, 7, 6, 11, 13, 3, 1, 1, 3, 2, 0, 0, 2, 12, 10, 5, 4, 2, 3, 6, 7, 9, 8]
+    uniform token subdivisionScheme = "none"
+    token triangleSubdivisionRule.timeSamples = {
+        1.0000000298023224: "catmullClark",
+    }
+    matrix4d xformOp:transform.timeSamples = {
+        1.0000000298023224: ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.5, 0.5, 0, 1) ),
+    }
+    uniform token[] xformOpOrder = ["xformOp:transform"]
+
+    def Scope "materials" (
+        cortex_autoMaterials = true
+    )
+    {
+        def Material "material_959a9391524ca02686a5bfd8df56a66b"
+        {
+            token outputs:osl:surface.connect = </cube2/materials/material_959a9391524ca02686a5bfd8df56a66b/osl_surface_shaders/ColorRamp.outputs:c>
+
+            def Scope "osl_surface_shaders"
+            {
+                def Shader "ColorRamp"
+                {
+                    uniform token info:id = "osl:Pattern/ColorRamp"
+                    string inputs:direction = "v"
+                    point3f inputs:endPosition = (1, 1, 0)
+                    point3f inputs:overrideUV = (0, 0, 0)
+                    point3f inputs:overrideUV.connect = </cube2/materials/material_959a9391524ca02686a5bfd8df56a66b/osl_surface_shaders/FloatToVector.outputs:p>
+                    float inputs:radius = 1
+                    string inputs:rampBasis = "catmull-rom"
+                    float[] inputs:rampPositions = [0, 0, 1, 1]
+                    color3f[] inputs:rampValues = [(1, 0, 0), (1, 0, 0), (0, 1, 1), (0, 1, 1)]
+                    point3f inputs:startPosition = (0, 0, 0)
+                    float inputs:x = 0
+                    token outputs:c
+                }
+
+                def Shader "FloatToVector" (
+                    customData = {
+                        dictionary cortex = {
+                            dictionary blindData = {
+                                float3 "gaffer:nodeColor" = (0, 0, 0)
+                                string "gaffer:nodeName" = "FloatToVector"
+                                string label = "FloatToVector"
+                            }
+                        }
+                    }
+                )
+                {
+                    uniform token info:id = "osl:Conversion/FloatToVector"
+                    float inputs:x = 0
+                    float inputs:y = 0.25
+                    float inputs:z = 0
+                    point3f outputs:p
+                }
+            }
+        }
+    }
+}
+
+def Mesh "cube3" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    float3[] extent.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, 0.5, 0.5)],
+    }
+    token faceVaryingLinearInterpolation.timeSamples = {
+        1.0000000298023224: "cornersPlus1",
+    }
+    int[] faceVertexCounts.timeSamples = {
+        1.0000000298023224: [4, 4, 4, 4, 4, 4],
+    }
+    int[] faceVertexIndices.timeSamples = {
+        1.0000000298023224: [3, 2, 1, 0, 1, 2, 5, 4, 4, 5, 7, 6, 6, 7, 3, 0, 2, 3, 7, 5, 0, 1, 4, 6],
+    }
+    token interpolateBoundary.timeSamples = {
+        1.0000000298023224: "edgeAndCorner",
+    }
+    rel material:binding = </cube3/materials/material_8d6f8072829ccea7d002029ec08c8b12>
+    point3f[] points.timeSamples = {
+        1.0000000298023224: [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, -0.5, 0.5), (0.5, 0.5, 0.5), (-0.5, -0.5, 0.5), (-0.5, 0.5, 0.5)],
+    }
+    normal3f[] primvars:normals (
+        interpolation = "faceVarying"
+    )
+    normal3f[] primvars:normals.timeSamples = {
+        1.0000000298023224: [(0, 0, 1), (0, 0, -1), (0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0)],
+    }
+    int[] primvars:normals:indices = [1, 1, 1, 1, 4, 4, 4, 4, 0, 0, 0, 0, 5, 5, 5, 5, 2, 2, 2, 2, 3, 3, 3, 3]
+    texCoord2f[] primvars:st (
+        interpolation = "faceVarying"
+    )
+    texCoord2f[] primvars:st.timeSamples = {
+        1.0000000298023224: [(0.375, 0), (0.625, 0), (0.375, 0.25), (0.625, 0.25), (0.375, 0.5), (0.625, 0.5), (0.375, 0.75), (0.625, 0.75), (0.375, 1), (0.625, 1), (0.125, 0), (0.875, 0), (0.125, 0.25), (0.875, 0.25)],
+    }
+    int[] primvars:st:indices = [4, 5, 7, 6, 11, 13, 3, 1, 1, 3, 2, 0, 0, 2, 12, 10, 5, 4, 2, 3, 6, 7, 9, 8]
+    uniform token subdivisionScheme = "none"
+    token triangleSubdivisionRule.timeSamples = {
+        1.0000000298023224: "catmullClark",
+    }
+    matrix4d xformOp:transform.timeSamples = {
+        1.0000000298023224: ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0.5, -0.5, 0, 1) ),
+    }
+    uniform token[] xformOpOrder = ["xformOp:transform"]
+
+    def Scope "materials" (
+        cortex_autoMaterials = true
+    )
+    {
+        def Material "material_8d6f8072829ccea7d002029ec08c8b12"
+        {
+            token outputs:osl:surface.connect = </cube3/materials/material_8d6f8072829ccea7d002029ec08c8b12/osl_surface_shaders/MultiplyColor.outputs:out>
+
+            def Scope "osl_surface_shaders"
+            {
+                def Shader "MultiplyColor" (
+                    customData = {
+                        dictionary cortex = {
+                            dictionary blindData = {
+                                float3 "gaffer:nodeColor" = (0, 0, 0)
+                                string "gaffer:nodeName" = "MultiplyColor"
+                                string label = "MultiplyColor"
+                            }
+                        }
+                    }
+                )
+                {
+                    uniform token info:id = "osl:Maths/MultiplyColor"
+                    color3f inputs:a = (0.1, 0.2, 0.3)
+                    color3f inputs:b = (2, 2, 2)
+                    token outputs:out
+                }
+            }
+        }
+    }
+}
+
+def Camera "camera" (
+    prepend apiSchemas = ["CollectionAPI:__cameras"]
+)
+{
+    float2 clippingRange.timeSamples = {
+        1.0000000298023224: (0.01, 100000),
+    }
+    uniform token collection:__cameras:expansionRule = "explicitOnly"
+    rel collection:__cameras:includes = </camera>
+    float focalLength.timeSamples = {
+        1.0000000298023224: 0.5,
+    }
+    float focusDistance.timeSamples = {
+        1.0000000298023224: 1,
+    }
+    float fStop.timeSamples = {
+        1.0000000298023224: 5.6,
+    }
+    float horizontalAperture.timeSamples = {
+        1.0000000298023224: 1,
+    }
+    float horizontalApertureOffset.timeSamples = {
+        1.0000000298023224: 0,
+    }
+    token projection.timeSamples = {
+        1.0000000298023224: "perspective",
+    }
+    float verticalAperture.timeSamples = {
+        1.0000000298023224: 1,
+    }
+    float verticalApertureOffset.timeSamples = {
+        1.0000000298023224: 0,
+    }
+    matrix4d xformOp:transform.timeSamples = {
+        1.0000000298023224: ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 1.5, 1) ),
+    }
+    uniform token[] xformOpOrder = ["xformOp:transform"]
+}
+

@@ -487,14 +487,14 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 	def testConvertUSDPrimvarReader( self ) :
 
 		for usdDataType, convertedShaderType, usdFallback, convertedDefault in [
-			( "float", "ObjectProcessing/InFloat", 2.0, 2.0 ),
+			( "float", "gfrInFloat", 2.0, 2.0 ),
 			( "float2", "dlPrimitiveAttribute", imath.V2f( 1, 2 ), imath.Color3f( 1, 2, 0 ) ),
-			( "float3", "ObjectProcessing/InColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
-			( "normal", "ObjectProcessing/InColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
-			( "point", "ObjectProcessing/InColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
-			( "vector", "ObjectProcessing/InColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
-			( "int", "ObjectProcessing/InInt", 10, 10 ),
-			( "string", "ObjectProcessing/InString", "hi", "hi" ),
+			( "float3", "gfrInColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
+			( "normal", "gfrInColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
+			( "point", "gfrInColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
+			( "vector", "gfrInColor", imath.V3f( 1, 2, 3 ), imath.Color3f( 1, 2, 3 ) ),
+			( "int", "gfrInInt", 10, 10 ),
+			( "string", "gfrInString", "hi", "hi" ),
 		] :
 
 			network = IECoreScene.ShaderNetwork(
@@ -575,7 +575,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 			shaders = {
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 1.0 ), "normalize_area" : False, "exposure" : 0.0, "intensity" : 1.0 } ),
-				"defaultSurface" : IECoreScene.Shader( "Surface/Constant", "surface" ),
+				"defaultSurface" : IECoreScene.Shader( "gfrConstant", "surface" ),
 			},
 			connections = [
 				( ( "areaLight", "out" ), ( "raySwitch", "base_closure" ) ),
@@ -735,7 +735,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 						"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 						"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 0.125, 0.25, 0.375 ), "normalize_area" : False, "exposure" : 0.0, "intensity" : 1.0 } ),
-						"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.125, 0.25, 0.375 ) } ),
+						"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.125, 0.25, 0.375 ) } ),
 					},
 					connections = [
 						( ( "texture", "outColor" ), ( "colorCorrection", "input" ) ),
@@ -837,7 +837,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"colorCorrection" : IECoreScene.Shader( "dlColorCorrection", "osl:surface", { "saturation" : 0.5, "exposure" : 0.25 } ),
 						"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 						"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 0.5, 0.625, 0.75 ), "normalize_area" : False, "exposure" : 0.0, "intensity" : 1.0 } ),
-						"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.5, 0.625, 0.75 ) } ),
+						"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.5, 0.625, 0.75 ) } ),
 					},
 					connections = [
 						( ( "surface", "outColor" ), ( "layered", "i_color" ) ),
@@ -894,7 +894,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 						"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 						"lightTexture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "lightTest.tx" } ),
 						"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 1.0 ), "normalize_area" : False, "exposure" : 0.0, "intensity" : 1.0 } ),
-						"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface" ),
+						"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface" ),
 					},
 					connections = [
 						( ( "texture", "outColor" ), ( "colorCorrection", "input" ) ),
@@ -940,7 +940,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 			shaders = {
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 1.0 ) * tempRGB } | standardLightParams ),
-				"defaultSurface" : IECoreScene.Shader( "Surface/Constant", "surface" ),
+				"defaultSurface" : IECoreScene.Shader( "gfrConstant", "surface" ),
 			},
 			connections = [
 				( ( "areaLight", "out" ), ( "raySwitch", "base_closure" ) ),
@@ -1043,7 +1043,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : tempRGB } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : imath.Color3f( 1.0 ) * tempRGB } ),
+				"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : imath.Color3f( 1.0 ) * tempRGB } ),
 			},
 			connections = [
 				( ( "texture", "outColor" ), ( "surface", "incandescence" ) ),
@@ -1067,7 +1067,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB } ),
+				"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.125, 0.25, 0.375 ) * tempRGB } ),
 			},
 			connections = [
 				( ( "texture", "outColor" ), ( "surface", "incandescence" ) ),
@@ -1134,7 +1134,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : tempRGB } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : tempRGB } ),
+				"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : tempRGB } ),
 			},
 			connections = [
 				( ( "surface", "outColor" ), ( "raySwitch", "switched_closure" ) ),
@@ -1157,7 +1157,7 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"texture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "test.tx" } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB } ),
+				"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : imath.Color3f( 0.5, 0.625, 0.75 ) * tempRGB } ),
 			},
 			connections = [
 				( ( "surface", "outColor" ), ( "raySwitch", "switched_closure" ) ),
@@ -1206,8 +1206,8 @@ class ShaderNetworkAlgoTest( unittest.TestCase ) :
 				"raySwitch" : IECoreScene.Shader( "dlRaySwitch", "osl:surface", { "switch_camera" : True, "switch_reflection" : True, "switch_refraction" : True } ),
 				"lightTexture" : IECoreScene.Shader( "dlTexture", "osl:surface", { "textureFile" : "lightTest.tx" } ),
 				"areaLight" : IECoreScene.Shader( "areaLight", "osl:light", { "i_color" : tempRGB } | standardLightParams ),
-				"tint" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface", { "b" : tempRGB } ),
-				"tint1" : IECoreScene.Shader( "Maths/MultiplyColor", "osl:surface" ),
+				"tint" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface", { "b" : tempRGB } ),
+				"tint1" : IECoreScene.Shader( "gfrMultiplyColor", "osl:surface" ),
 			},
 			connections = [
 				( ( "texture", "outColor" ), ( "surface", "incandescence" ) ),

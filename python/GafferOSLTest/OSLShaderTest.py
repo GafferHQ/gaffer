@@ -186,10 +186,10 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testNoConnectionToParametersPlug( self ) :
 
 		vectorToFloat = GafferOSL.OSLShader()
-		vectorToFloat.loadShader( "Conversion/VectorToFloat" )
+		vectorToFloat.loadShader( "gfrVectorToFloat" )
 
 		globals = GafferOSL.OSLShader()
-		globals.loadShader( "Utility/Globals" )
+		globals.loadShader( "gfrGlobals" )
 
 		vectorToFloat["parameters"]["p"].setInput( globals["out"]["globalP"] )
 
@@ -250,10 +250,10 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testOutputPlugAffectsHash( self ) :
 
 		globals = GafferOSL.OSLShader()
-		globals.loadShader( "Utility/Globals" )
+		globals.loadShader( "gfrGlobals" )
 
 		floatToColor = GafferOSL.OSLShader()
-		floatToColor.loadShader( "Conversion/FloatToColor" )
+		floatToColor.loadShader( "gfrFloatToColor" )
 
 		floatToColor["parameters"]["r"].setInput( globals["out"]["globalU"] )
 		h1 = floatToColor.attributesHash()
@@ -266,10 +266,10 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testCanConnectVectorToColor( self ) :
 
 		globals = GafferOSL.OSLShader()
-		globals.loadShader( "Utility/Globals" )
+		globals.loadShader( "gfrGlobals" )
 
 		constant = GafferOSL.OSLShader()
-		constant.loadShader( "Surface/Constant" )
+		constant.loadShader( "gfrConstant" )
 
 		self.assertTrue( constant["parameters"]["Cs"].acceptsInput( globals["out"]["globalP"] ) )
 		constant["parameters"]["Cs"].setInput( globals["out"]["globalP"] )
@@ -309,7 +309,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		inputClosure.loadShader( inputClosureShader )
 
 		outputColor = GafferOSL.OSLShader()
-		outputColor.loadShader( "Conversion/VectorToColor" )
+		outputColor.loadShader( "gfrVectorToColor" )
 
 		self.assertTrue( inputClosure["parameters"]["i"].acceptsInput( outputClosure["out"]["c"] ) )
 		self.assertFalse( inputClosure["parameters"]["i"].acceptsInput( outputColor["out"]["c"] ) )
@@ -494,16 +494,16 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testOverzealousCycleDetection( self ) :
 
 		globals = GafferOSL.OSLShader( "Globals" )
-		globals.loadShader( "Utility/Globals" )
+		globals.loadShader( "gfrGlobals" )
 
 		point = GafferOSL.OSLShader( "Point" )
-		point.loadShader( "Conversion/FloatToVector" )
+		point.loadShader( "gfrFloatToVector" )
 
 		noise = GafferOSL.OSLShader( "Noise" )
-		noise.loadShader( "Pattern/Noise" )
+		noise.loadShader( "gfrNoise" )
 
 		color = GafferOSL.OSLShader( "Color" )
-		color.loadShader( "Conversion/FloatToColor" )
+		color.loadShader( "gfrFloatToColor" )
 
 		point["parameters"]["x"].setInput( globals["out"]["globalU"] )
 		point["parameters"]["y"].setInput( globals["out"]["globalV"] )
@@ -1092,13 +1092,13 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		s = Gaffer.ScriptNode()
 
 		s["n1"] = GafferOSL.OSLShader()
-		s["n1"].loadShader( "Maths/AddVector" )
+		s["n1"].loadShader( "gfrAddVector" )
 
 		s["n2"] = GafferOSL.OSLShader()
-		s["n2"].loadShader( "Maths/AddVector" )
+		s["n2"].loadShader( "gfrAddVector" )
 
 		s["n3"] = GafferOSL.OSLShader()
-		s["n3"].loadShader( "Maths/AddVector" )
+		s["n3"].loadShader( "gfrAddVector" )
 
 		s["n2"]["parameters"]["a"].setInput( s["n1"]["out"]["out"] )
 		s["n3"]["parameters"]["a"].setInput( s["n2"]["out"]["out"] )
@@ -1109,14 +1109,14 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testDisablingShader( self ) :
 
 		n1 = GafferOSL.OSLShader( "n1" )
-		n1.loadShader( "Maths/AddVector" )
+		n1.loadShader( "gfrAddVector" )
 		n1["parameters"]["a"].setValue( imath.V3f( 5, 7, 6 ) )
 
 		n2 = GafferOSL.OSLShader( "n2" )
-		n2.loadShader( "Maths/AddVector" )
+		n2.loadShader( "gfrAddVector" )
 
 		n3 = GafferOSL.OSLShader( "n3" )
-		n3.loadShader( "Maths/AddVector" )
+		n3.loadShader( "gfrAddVector" )
 
 		n2["parameters"]["a"].setInput( n1["out"]["out"] )
 		n3["parameters"]["a"].setInput( n2["out"]["out"] )
@@ -1134,11 +1134,11 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		n1["user"]["v"].setValue( imath.V3f( 12, 11, 10 ) )
 
 		n2 = GafferOSL.OSLShader( "n2" )
-		n2.loadShader( "Maths/AddVector" )
+		n2.loadShader( "gfrAddVector" )
 		n2["parameters"]["a"].setInput( n1["user"]["v"] )
 
 		n3 = GafferOSL.OSLShader( "n3" )
-		n3.loadShader( "Maths/AddVector" )
+		n3.loadShader( "gfrAddVector" )
 		n3["parameters"]["a"].setInput( n2["parameters"]["a"] )
 
 		n2["enabled"].setValue( False )
@@ -1193,9 +1193,9 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 
 		s = Gaffer.ScriptNode()
 		s['n2'] = GafferOSL.OSLShader()
-		s['n2'].loadShader( "Pattern/Noise" )
+		s['n2'].loadShader( "gfrNoise" )
 		s['n'] = GafferOSL.OSLShader()
-		s['n'].loadShader( "Pattern/Noise" )
+		s['n'].loadShader( "gfrNoise" )
 		s['n2']['parameters']['scale'].setInput( s['n']['out']['n'] )
 		self.assertEqual( s['n2']['parameters']['scale'].getInput(), s['n']['out']['n'] )
 
@@ -1233,10 +1233,10 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testComponentToComponentConnections( self ) :
 
 		n1 = GafferOSL.OSLShader( "n1" )
-		n1.loadShader( "Maths/MixColor" )
+		n1.loadShader( "gfrMixColor" )
 
 		n2 = GafferOSL.OSLShader( "n2" )
-		n2.loadShader( "Maths/MixColor" )
+		n2.loadShader( "gfrMixColor" )
 
 		n2["parameters"]["a"]["r"].setInput( n1["out"]["out"]["g"] )
 		n2["parameters"]["a"]["g"].setInput( n1["out"]["out"]["b"] )
@@ -1257,10 +1257,10 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		n = GafferScene.SceneNode()
 
 		n["n1"] = GafferOSL.OSLShader()
-		n["n1"].loadShader( "Maths/AddColor" )
+		n["n1"].loadShader( "gfrAddColor" )
 
 		n["n2"] = GafferOSL.OSLShader()
-		n["n2"].loadShader( "Maths/AddColor" )
+		n["n2"].loadShader( "gfrAddColor" )
 
 		n["n2"]["parameters"]["a"].setInput( n["n1"]["out"]["out"] )
 		self.assertEqual( n["n2"]["parameters"]["a"].getValue(), imath.Color3f( 0 ) )
@@ -1268,7 +1268,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 	def testOutputNameIncludedInNetwork( self ) :
 
 		shader = GafferOSL.OSLShader( "globals" )
-		shader.loadShader( "Utility/Globals" )
+		shader.loadShader( "gfrGlobals" )
 
 		shaderPlug = GafferScene.ShaderPlug()
 		shaderPlug.setInput( shader["out"] )
@@ -1301,7 +1301,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		planeFilter["paths"].setValue( IECore.StringVectorData( [ "/plane" ] ) )
 
 		shader = GafferOSL.OSLShader( "globals" )
-		shader.loadShader( "Maths/AddColor" )
+		shader.loadShader( "gfrAddColor" )
 
 		shaderAssignment = GafferScene.ShaderAssignment()
 		shaderAssignment["in"].setInput( plane["out"] )
@@ -1318,7 +1318,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		# for every shader, even if they are a surface shader.
 
 		shader = GafferOSL.OSLShader()
-		shader.loadShader( "Surface/Constant" )
+		shader.loadShader( "gfrConstant" )
 		self.assertEqual( shader["out"].keys(), [ "out" ] )
 		self.assertIsInstance( shader["out"]["out"], GafferOSL.ClosurePlug )
 
@@ -1384,7 +1384,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 		self.assertIn( "osl:surface", script["ShaderAssignment"]["out"].attributes( "/sphere" ) )
 		network = script["ShaderAssignment"]["out"].attributes( "/sphere" )["osl:surface"]
 		self.assertIsInstance( network, IECoreScene.ShaderNetwork )
-		self.assertEqual( network.outputShader().name, "Surface/Constant" )
+		self.assertEqual( network.outputShader().name, "gfrConstant" )
 
 	def testLoadColorToVectorFromVersion1_3( self ) :
 
@@ -1457,7 +1457,7 @@ class OSLShaderTest( GafferOSLTest.OSLTestCase ) :
 			script = Gaffer.ScriptNode()
 			script.execute( deprecatedSpline )
 
-			self.assertEqual( script["ColorSpline"]["name"].getValue(), "Pattern/ColorRamp" )
+			self.assertEqual( script["ColorSpline"]["name"].getValue(), "gfrColorRamp" )
 			self.assertEqual( script["ColorSpline"]["parameters"]["direction"].getValue(), direction )
 
 			self.assertEqual( script["ColorSpline"]["parameters"]["ramp"]["interpolation"].getValue(), int( IECore.RampInterpolation.BSpline ) )

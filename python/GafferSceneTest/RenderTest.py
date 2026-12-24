@@ -1948,7 +1948,7 @@ class RenderTest( GafferSceneTest.SceneTestCase ) :
 		import GafferOSL
 
 		constant = GafferOSL.OSLShader()
-		constant.loadShader( "Surface/Constant" )
+		constant.loadShader( "gfrConstant" )
 		constant["parameters"]["Cs"].setValue( imath.Color3f( 1, 0.5, 0.25 ) )
 
 		sphere = GafferScene.Sphere()
@@ -2021,6 +2021,52 @@ class RenderTest( GafferSceneTest.SceneTestCase ) :
 
 		imageReader["refreshCount"].setValue( 1 )
 		self.assertEqual( self.__color4fAtUV( imageReader, imath.V2f( 0.5 ) ), imath.Color4f( 1, 0.5, 0.25, 1 ) )
+
+	def testLegacyOSLShaders( self ) :
+
+		if not self.oslSurfaceSupported :
+			raise unittest.SkipTest( "OSL surface shaders not supported" )
+
+		# Render a simple constant OSL shader.
+
+		sceneReader = GafferScene.SceneReader()
+
+		imagePath = self.temporaryDirectory() / "test.exr"
+
+		outputs = GafferScene.Outputs()
+		outputs.addOutput(
+			"beauty",
+			IECoreScene.Output( imagePath.as_posix(), "exr", "rgba", {} )
+		)
+		outputs["in"].setInput( sceneReader["out"] )
+
+		rendererOptions = self._createOptions()
+		rendererOptions["in"].setInput( outputs["out"] )
+
+		render = GafferScene.Render()
+		render["in"].setInput( rendererOptions["out"] )
+		render["renderer"].setValue( self.renderer )
+
+		imageReader = GafferImage.ImageReader()
+		imageReader["fileName"].setValue( imagePath )
+
+		for fileName in [
+			pathlib.Path( __file__ ).parent / "sccFiles" / "oldShaders.scc",
+			pathlib.Path( __file__ ).parent / "usdFiles" / "oldShaders.usda",
+			pathlib.Path( __file__ ).parent / "usdFiles" / "oldShadersConformant.usda"
+		]:
+			with self.subTest( file = fileName.name ):
+				sceneReader["fileName"].setValue( fileName )
+				render["task"].execute()
+
+				# Check the result is as expected.
+
+				imageReader["refreshCount"].setValue( imageReader["refreshCount"].getValue() + 1 )
+
+				self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.25, 0.25 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.75, 2/3, 0.25 ), 0.000001 ) )
+				self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.25, 0.75 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.1, 0.2, 0.3 ), 0.000001 ) )
+				self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.75, 0.25 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.2, 0.4, 0.6 ), 0.000001 ) )
+				self.assertTrue( imath.Color3f( *list( self.__color4fAtUV( imageReader, imath.V2f( 0.75, 0.75 ) ) )[:3] ).equalWithAbsError( imath.Color3f( 0.75, 0.25, 0.25 ), 0.000001 ) )
 
 	def testUSDMeshLight( self ) :
 

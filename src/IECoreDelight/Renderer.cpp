@@ -618,7 +618,7 @@ class ShaderCache : public IECore::RefCounted
 					/// closest available at present is the samplerInfo shader, but
 					/// that spews errors about a missing "mayaCamera" coordinate
 					/// system.
-					ShaderPtr defaultSurfaceShader = new Shader( "Surface/Constant", "surface" );
+					ShaderPtr defaultSurfaceShader = new Shader( "gfrConstant", "surface" );
 					defaultSurfaceNetwork->addShader( "surface", std::move( defaultSurfaceShader ) );
 					defaultSurfaceNetwork->setOutput( { "surface" } );
 					a->second = new DelightShader( m_context, defaultSurfaceNetwork.get(), m_ownership );
