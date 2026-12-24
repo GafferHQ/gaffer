@@ -50,8 +50,8 @@ class VDBAlgoTest( GafferTest.TestCase ) :
 		vdbLODPath = str( self.temporaryDirectory() / "smokeLOD.vdb" )
 		self.assertTrue( arnold.AiVolumeFileMakeLODs( vdbPath, vdbLODPath, 4 ) )
 
-		vdb = IECoreVDB.VDBObject( vdbLODPath )
-		self.assertEqual( set( vdb.gridNames() ), { f"density_level_{l}" for l in range( 4 ) } )
+		vdb = IECoreVDB.VDBObject.load( vdbLODPath )
+		self.assertEqual( set( vdb.fieldNames() ), { f"density_level_{l}" for l in range( 4 ) } )
 
 		with IECoreArnold.UniverseBlock( writable = True ) as universe :
 			volumeNode = IECoreArnold.NodeAlgo.convert( vdb, universe, "test" )
@@ -59,3 +59,25 @@ class VDBAlgoTest( GafferTest.TestCase ) :
 			grids = arnold.AiNodeGetArray( volumeNode, "grids" )
 			self.assertEqual( arnold.AiArrayGetNumElements( grids.contents ), 1 )
 			self.assertEqual( arnold.AiArrayGetStr( grids, 0 ), "density" )
+
+	def testConsistentMemoryField( self ) :
+
+		vdbPath = str( pathlib.Path( __file__ ).parents[4] / "python" / "GafferVDBTest" / "data" / "multiGrid.vdb" )
+		vdb = IECoreVDB.VDBObject.loadAll( vdbPath )[1]
+
+		with IECoreArnold.UniverseBlock( writable = True ) as universe :
+			volumeNode = IECoreArnold.NodeAlgo.convert( vdb, universe, "test" )
+			self.assertTrue( arnold.AiNodeIs( volumeNode, "volume" ) )
+			grids = arnold.AiNodeGetArray( volumeNode, "grids" )
+			self.assertEqual( arnold.AiArrayGetNumElements( grids.contents ), 4 )
+			self.assertEqual( set( arnold.AiArrayGetStr( grids, i ) for i in range( 0, 4 ) ), { "density[1]", "temperature[1]", "vel[1]", "flame[1]" } )
+
+		# Taking any of the fields makes all grids come from memory
+		field = vdb.writableField( "density" )
+
+		with IECoreArnold.UniverseBlock( writable = True ) as universe :
+			volumeNode = IECoreArnold.NodeAlgo.convert( vdb, universe, "test" )
+			self.assertTrue( arnold.AiNodeIs( volumeNode, "volume" ) )
+			grids = arnold.AiNodeGetArray( volumeNode, "grids" )
+			self.assertEqual( arnold.AiArrayGetNumElements( grids.contents ), 4 )
+			self.assertEqual( set( arnold.AiArrayGetStr( grids, i ) for i in range( 0, 4 ) ), { "density", "temperature", "vel", "flame" } )

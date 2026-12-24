@@ -57,7 +57,7 @@ RtUString convertVDBObject( const IECoreScenePreview::Renderer::Samples<const IE
 	const IECoreVDB::VDBObject *vdbObject = samples[0];
 
 	string fileName = vdbObject->fileName();
-	if( fileName.empty() || !vdbObject->unmodifiedFromFile() )
+	if( fileName.empty() )
 	{
 		/// \todo Pass in-memory grids via RixStorage. Since we have to
 		/// load the grids below anyway, we could possibly always pass via
@@ -80,33 +80,46 @@ RtUString convertVDBObject( const IECoreScenePreview::Renderer::Samples<const IE
 	// Declare primitive variables for each grid, while also trying
 	// to find the names of the best grids to use for density and velocity.
 	string densityName;
+	string densitySuffix;
+	int densityIndex = 0;
 	string velocityName;
-	for( const auto &gridName : vdbObject->gridNames() )
+	string velocitySuffix;
+	int velocityIndex = 0;
+	for( const auto &fieldName : vdbObject->fieldNames() )
 	{
-		openvdb::GridBase::ConstPtr grid = vdbObject->findGrid( gridName );
+		VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+		if( !field )
+		{
+			msg( Msg::Level::Warning, "IECoreRenderMan::VolumeAlgo::convertVDBObject()", fmt::format( "Data for field \"{}\" not found, skipping.", fieldName ) );
+			continue;
+		}
+		openvdb::GridBase::ConstPtr grid = field->grid();
 
 		if( grid->isType<openvdb::FloatGrid>() )
 		{
-			if( gridName == "density" || densityName.empty() )
+			if( fieldName == "density" || densityName.empty() )
 			{
 				// RenderMan docs state that if the grid is a level set, it will
 				// get converted to fog automatically. But if the grid doesn't have
 				// class metadata, we must apply a suffix to reassure RenderMan that
 				// it can treat it as a fog volume directly.
-				const string classSuffix = grid->getGridClass() == openvdb::GridClass::GRID_LEVEL_SET ? ":levelset" : ":fogvolume";
-				densityName = gridName + classSuffix;
+				densitySuffix = grid->getGridClass() == openvdb::GridClass::GRID_LEVEL_SET ? ":levelset" : ":fogvolume";
+				densityName = grid->getName();
+				densityIndex = field->index().value_or( 0 );
 			}
-			primVars.SetFloatDetail( RtUString( gridName.c_str() ), nullptr, RtDetailType::k_varying );
+			primVars.SetFloatDetail( RtUString( grid->getName().c_str() ), nullptr, RtDetailType::k_varying );
 		}
 		else if( grid->isType<openvdb::Vec3fGrid>() )
 		{
-			if( gridName == "velocity" || gridName == "vel" || gridName == "v" )
+			if( fieldName == "velocity" || fieldName == "vel" || fieldName == "v" )
 			{
 				// Velocity must be a fog volume, and if untagged as such in the file,
 				// we have to add a suffix to reassure RenderMan.
-				velocityName = gridName + ":fogvolume";
+				velocitySuffix = ":fogvolume";
+				velocityName = grid->getName();
+				velocityIndex = field->index().value_or( 0 );
 			}
-			primVars.SetVectorDetail( RtUString( gridName.c_str() ), nullptr, RtDetailType::k_varying );
+			primVars.SetVectorDetail( RtUString( grid->getName().c_str() ), nullptr, RtDetailType::k_varying );
 		}
 		else
 		{
@@ -114,7 +127,7 @@ RtUString convertVDBObject( const IECoreScenePreview::Renderer::Samples<const IE
 				IECore::Msg::Warning, messageContext,
 				fmt::format(
 					"Ignoring grid \"{}\" with unsupported type \"{}\"",
-					gridName, grid->valueType()
+					fieldName, grid->valueType()
 				)
 			);
 		}
@@ -126,14 +139,22 @@ RtUString convertVDBObject( const IECoreScenePreview::Renderer::Samples<const IE
 		return RtUString();
 	}
 
+	const std::string densityJson = "{\"name\": \"" + densityName + "\", \"indices\": [" + std::to_string( densityIndex ) + "]}";
+	const std::string velocityJson = "{\"name\": \"" + velocityName + "\", \"indices\": [" + std::to_string( velocityIndex ) + "]}";
+
+	const std::string jsonString = "{\"gridGroups\": [" + densityJson + ( !velocityName.empty() ? ( ", " + velocityJson ) : "" ) + "]}";
+
+	const std::string densityField = densityName + densitySuffix;
+	const std::string velocityField = velocityName + velocitySuffix;
+
 	std::array<RtUString, 4> stringArgs = {
 		RtUString( fileName.c_str() ),
-		RtUString( densityName.c_str() ),
-		RtUString( velocityName.c_str() ),
+		RtUString( densityField.c_str() ),
+		RtUString( velocityField.c_str() ),
 		/// \todo It is possible to send additional parameters via a little JSON
 		/// dictionary - `filterWidth`, `velocityScale`, `densityMult` and `densityRolloff`.
 		/// Where would we get those from? Attributes perhaps?
-		RtUString( "{}" )
+		RtUString( jsonString.c_str() )
 	};
 	primVars.SetStringArray( Loader::strings().k_blobbydso_stringargs, stringArgs.data(), stringArgs.size() );
 

@@ -428,47 +428,54 @@ void convertMotion( const IECoreScenePreview::Renderer::Samples<const IECoreScen
 
 void convertVoxelGrids( const IECoreVDB::VDBObject *vdbObject, ccl::Volume *volume, ccl::Scene *scene, int precision, float clipping )
 {
-	for( const std::string& gridName : vdbObject->gridNames() )
+	for( const std::string& fieldName : vdbObject->fieldNames() )
 	{
-		openvdb::GridBase::ConstPtr grid = vdbObject->findGrid( gridName );
+		IECoreVDB::VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+		if( !field )
+		{
+			msg( Msg::Level::Warning, "IECoreCycles::GeometryAlgo::convertVoxelGrids()", fmt::format( "Data for field \"{}\" not found, skipping.", fieldName ) );
+			continue;
+		}
+
+		openvdb::GridBase::ConstPtr grid = field->grid();
 		ccl::AttributeStandard std = ccl::ATTR_STD_NONE;
 		ccl::TypeDesc ctype = ccl::TypeUnknown;
 
 		/// \todo Should we also be checking that grids have an appropriate type before
 		/// labelling them with one of the standards?
-		if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_DENSITY ) )
+		if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_DENSITY ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_DENSITY;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_COLOR ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_COLOR ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_COLOR;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_FLAME ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_FLAME ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_FLAME;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_HEAT ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_HEAT ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_HEAT;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_TEMPERATURE ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_TEMPERATURE ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_TEMPERATURE;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_VELOCITY;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_X ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_X ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_VELOCITY_X;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_Y ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_Y ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_VELOCITY_Y;
 		}
-		else if( ccl::ustring( gridName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_Z ) )
+		else if( ccl::ustring( fieldName.c_str() ) == ccl::Attribute::standard_name( ccl::ATTR_STD_VOLUME_VELOCITY_Z ) )
 		{
 			std = ccl::ATTR_STD_VOLUME_VELOCITY_Z;
 		}
@@ -512,7 +519,7 @@ void convertVoxelGrids( const IECoreVDB::VDBObject *vdbObject, ccl::Volume *volu
 					IECore::Msg::Warning, "VolumeAlgo",
 					fmt::format(
 						"Ignoring grid \"{}\" with unsupported type \"{}\"",
-						gridName, grid->type()
+						fieldName, grid->type()
 					)
 				);
 				continue;
@@ -521,10 +528,10 @@ void convertVoxelGrids( const IECoreVDB::VDBObject *vdbObject, ccl::Volume *volu
 
 		ccl::Attribute *attr = ( std != ccl::ATTR_STD_NONE ) ?
 			volume->attributes.add( std ) :
-			volume->attributes.add( ccl::ustring( gridName.c_str() ), ctype, ccl::ATTR_ELEMENT_VOXEL )
+			volume->attributes.add( ccl::ustring( fieldName.c_str() ), ctype, ccl::ATTR_ELEMENT_VOXEL )
 		;
 
-		auto loader = std::make_unique<VolumeLoader>( grid, gridName, precision, clipping );
+		auto loader = std::make_unique<VolumeLoader>( grid, fieldName, precision, clipping );
 		ccl::ImageParams params;
 		params.frame = 0.0f;
 

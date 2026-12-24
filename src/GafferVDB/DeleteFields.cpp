@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-#include "GafferVDB/DeleteGrids.h"
+#include "GafferVDB/DeleteFields.h"
 
 #include "IECoreVDB/VDBObject.h"
 
@@ -49,59 +49,59 @@ using namespace IECoreVDB;
 using namespace Gaffer;
 using namespace GafferVDB;
 
-GAFFER_NODE_DEFINE_TYPE( DeleteGrids );
+GAFFER_NODE_DEFINE_TYPE( DeleteFields );
 
-size_t DeleteGrids::g_firstPlugIndex = 0;
+size_t DeleteFields::g_firstPlugIndex = 0;
 
-DeleteGrids::DeleteGrids( const std::string &name )
+DeleteFields::DeleteFields( const std::string &name )
 	:	ObjectProcessor( name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 	addChild( new IntPlug( "mode", Plug::In, Delete, Delete, Keep ) );
-	addChild( new StringPlug( "grids", Plug::In, "") );
+	addChild( new StringPlug( "fields", Plug::In, "") );
 }
 
-DeleteGrids::~DeleteGrids()
+DeleteFields::~DeleteFields()
 {
 }
 
-Gaffer::IntPlug *DeleteGrids::modePlug()
-{
-	return getChild<Gaffer::IntPlug>( g_firstPlugIndex + 0 );
-}
-
-const Gaffer::IntPlug *DeleteGrids::modePlug() const
+Gaffer::IntPlug *DeleteFields::modePlug()
 {
 	return getChild<Gaffer::IntPlug>( g_firstPlugIndex + 0 );
 }
 
-Gaffer::StringPlug *DeleteGrids::gridsPlug()
+const Gaffer::IntPlug *DeleteFields::modePlug() const
+{
+	return getChild<Gaffer::IntPlug>( g_firstPlugIndex + 0 );
+}
+
+Gaffer::StringPlug *DeleteFields::fieldsPlug()
 {
 	return getChild<Gaffer::StringPlug>( g_firstPlugIndex + 1 );
 }
 
-const Gaffer::StringPlug *DeleteGrids::gridsPlug() const
+const Gaffer::StringPlug *DeleteFields::fieldsPlug() const
 {
 	return getChild<Gaffer::StringPlug>( g_firstPlugIndex + 1 );
 }
 
-bool DeleteGrids::affectsProcessedObject( const Gaffer::Plug *input ) const
+bool DeleteFields::affectsProcessedObject( const Gaffer::Plug *input ) const
 {
 	return
 		ObjectProcessor::affectsProcessedObject( input ) ||
 		input == modePlug() ||
-		input == gridsPlug()
+		input == fieldsPlug()
 	;
 }
 
-void DeleteGrids::hashProcessedObject( const ScenePath &path, const Gaffer::Context *context, IECore::MurmurHash &h ) const
+void DeleteFields::hashProcessedObject( const ScenePath &path, const Gaffer::Context *context, IECore::MurmurHash &h ) const
 {
 	ObjectProcessor::hashProcessedObject( path, context, h );
 	modePlug()->hash( h );
-	gridsPlug()->hash( h );
+	fieldsPlug()->hash( h );
 }
 
-IECore::ConstObjectPtr DeleteGrids::computeProcessedObject( const ScenePath &path, const Gaffer::Context *context, const IECore::Object *inputObject ) const
+IECore::ConstObjectPtr DeleteFields::computeProcessedObject( const ScenePath &path, const Gaffer::Context *context, const IECore::Object *inputObject ) const
 {
 	const VDBObject *vdbObject = runTimeCast<const VDBObject>( inputObject );
 	if( !vdbObject )
@@ -110,20 +110,20 @@ IECore::ConstObjectPtr DeleteGrids::computeProcessedObject( const ScenePath &pat
 	}
 
 	auto mode = (Mode)modePlug()->getValue();
-	const std::string &grids = gridsPlug()->getValue();
+	const std::string &fields = fieldsPlug()->getValue();
 
-	if( mode == Mode::Delete && grids == "" )
+	if( mode == Mode::Delete && fields == "" )
 	{
 		return inputObject;
 	}
 
 	VDBObjectPtr result = vdbObject->copy();
-	for( const auto &gridName : result->gridNames() )
+	for( const auto &fieldName : result->fieldNames() )
 	{
-		const bool match = StringAlgo::matchMultiple( gridName, grids );
+		const bool match = StringAlgo::matchMultiple( fieldName, fields );
 		if( match != ( mode == Keep ) )
 		{
-			result->removeGrid( gridName );
+			result->removeField( fieldName );
 		}
 	}
 

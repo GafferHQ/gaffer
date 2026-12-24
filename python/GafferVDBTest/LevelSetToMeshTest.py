@@ -59,8 +59,8 @@ class LevelSetToMeshTest( GafferVDBTest.VDBTestCase ) :
 
 		self.assertTrue( isinstance( obj, IECoreVDB.VDBObject ) )
 
-		self.assertEqual( obj.gridNames(), ['surface'] )
-		grid = obj.findGrid( "surface" )
+		self.assertEqual( obj.fieldNames(), ['surface'] )
+		grid = obj.writableField( "surface" ).grid()
 
 		levelSetToMesh = GafferVDB.LevelSetToMesh()
 		self.setFilter( levelSetToMesh, path='/sphere' )
@@ -120,7 +120,7 @@ class LevelSetToMeshTest( GafferVDBTest.VDBTestCase ) :
 		levelSetToMesh = GafferVDB.LevelSetToMesh()
 		levelSetToMesh["in"].setInput( reader["out"] )
 		levelSetToMesh["filter"].setInput( pathFilter["out"] )
-		levelSetToMesh["grid"].setValue( "ls_sphere" )
+		levelSetToMesh["field"].setValue( "ls_sphere" )
 
 		self.assertParallelGetValueComputesObjectOnce( levelSetToMesh["out"], "/vdb" )
 

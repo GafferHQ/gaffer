@@ -60,7 +60,7 @@ SphereLevelSet::SphereLevelSet( const std::string &name )
 : ObjectSource( name, "sphere" )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
-	addChild( new StringPlug( "grid", Plug::In, "surface") );
+	addChild( new StringPlug( "field", Plug::In, "surface") );
 	addChild( new FloatPlug( "radius", Plug::In, 1.0f, 0.0f ) );
 	addChild( new V3fPlug( "center", Plug::In, V3f( 0.0f, 0.0f, 0.0f ) ) );
 	addChild( new FloatPlug( "voxelSize", Plug::In, 0.1f, 0.0001f ) );
@@ -71,12 +71,12 @@ SphereLevelSet::~SphereLevelSet()
 {
 }
 
-Gaffer::StringPlug *SphereLevelSet::gridPlug()
+Gaffer::StringPlug *SphereLevelSet::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
 
-const Gaffer::StringPlug *SphereLevelSet::gridPlug() const
+const Gaffer::StringPlug *SphereLevelSet::fieldPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
@@ -126,7 +126,7 @@ void SphereLevelSet::affects( const Plug *input, AffectedPlugsContainer &outputs
 	ObjectSource::affects( input, outputs );
 
 	if(
-		input == gridPlug() ||
+		input == fieldPlug() ||
 		input == radiusPlug() ||
 		input->parent() == centerPlug() ||
 		input == voxelSizePlug() ||
@@ -168,7 +168,7 @@ Imath::Box3f SphereLevelSet::computeBound( const SceneNode::ScenePath &path, con
 
 void SphereLevelSet::hashSource( const Gaffer::Context *context, IECore::MurmurHash &h ) const
 {
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	radiusPlug()->hash( h );
 	centerPlug()->hash( h );
 	voxelSizePlug()->hash( h );
@@ -191,10 +191,11 @@ IECore::ConstObjectPtr SphereLevelSet::computeSource( const Context *context ) c
 
 	Canceller::check( context->canceller() );
 
-	grid->setName( gridPlug()->getValue() );
+	const std::string fieldName = fieldPlug()->getValue();
+	grid->setName( fieldName );
 
 	VDBObjectPtr newVDBObject = new VDBObject();
-	newVDBObject->insertGrid( grid );
+	newVDBObject->insertField( fieldName, grid );
 
 	return newVDBObject;
 

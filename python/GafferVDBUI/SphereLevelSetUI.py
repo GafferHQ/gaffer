@@ -48,11 +48,11 @@ Gaffer.Metadata.registerNode(
 
 	plugs = {
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			The name of the sphere levelset grid in the created VDB object.
+			The name of the sphere levelset field in the created VDB object.
 			"""
 
 		},

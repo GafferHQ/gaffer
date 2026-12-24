@@ -94,11 +94,11 @@ Gaffer.Metadata.registerNode(
 		"sortPrimitiveVariable" : { "plugValueWidget:type" : "" },
 		"sortOrder" : { "plugValueWidget:type" : "" },
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			Name of the level set grid to create a mesh primitive from.
+			Name of the level set field to create a mesh primitive from.
 			"""
 
 		},

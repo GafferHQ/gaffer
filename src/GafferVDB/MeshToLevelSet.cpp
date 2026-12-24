@@ -138,7 +138,7 @@ MeshToLevelSet::MeshToLevelSet( const std::string &name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 
-	addChild( new StringPlug( "grid", Plug::In, "surface") );
+	addChild( new StringPlug( "field", Plug::In, "surface") );
 	addChild( new FloatPlug( "voxelSize", Plug::In, 0.1f, 0.0001f ) );
 	addChild( new FloatPlug( "exteriorBandwidth", Plug::In, 3.0f, 0.0001f ) );
 	addChild( new FloatPlug( "interiorBandwidth", Plug::In, 3.0f, 0.0001f ) );
@@ -148,12 +148,12 @@ MeshToLevelSet::~MeshToLevelSet()
 {
 }
 
-Gaffer::StringPlug *MeshToLevelSet::gridPlug()
+Gaffer::StringPlug *MeshToLevelSet::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
 
-const Gaffer::StringPlug *MeshToLevelSet::gridPlug() const
+const Gaffer::StringPlug *MeshToLevelSet::fieldPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
@@ -192,7 +192,7 @@ bool MeshToLevelSet::affectsMergedObject( const Gaffer::Plug *input ) const
 {
 	return
 		MergeObjects::affectsMergedObject( input ) ||
-		input == gridPlug() ||
+		input == fieldPlug() ||
 		input == voxelSizePlug() ||
 		input == exteriorBandwidthPlug() ||
 		input == interiorBandwidthPlug()
@@ -205,7 +205,7 @@ void MeshToLevelSet::hashMergedObject(
 {
 	MergeObjects::hashMergedObject( path, context, h );
 
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	voxelSizePlug()->hash( h );
 	exteriorBandwidthPlug()->hash ( h );
 	interiorBandwidthPlug()->hash ( h );
@@ -280,10 +280,11 @@ IECore::ConstObjectPtr MeshToLevelSet::computeMergedObject( const std::vector< s
 		Canceller::check( context->canceller() );
 	}
 
-	grid->setName( gridPlug()->getValue() );
+	const std::string fieldName = fieldPlug()->getValue();
+	grid->setName( fieldName );
 
 	VDBObjectPtr newVDBObject = new VDBObject();
-	newVDBObject->insertGrid( grid );
+	newVDBObject->insertField( fieldName, grid );
 
 	return newVDBObject;
 }

@@ -36,12 +36,12 @@
 
 #include "boost/python.hpp"
 
-#include "GafferVDB/DeleteGrids.h"
+#include "GafferVDB/DeleteFields.h"
 #include "GafferVDB/LevelSetOffset.h"
 #include "GafferVDB/LevelSetSmooth.h"
 #include "GafferVDB/LevelSetToMesh.h"
 #include "GafferVDB/MeshToLevelSet.h"
-#include "GafferVDB/PointsGridToPoints.h"
+#include "GafferVDB/PointsFieldToPoints.h"
 #include "GafferVDB/PointsToLevelSet.h"
 #include "GafferVDB/VolumeScatter.h"
 #include "GafferVDB/SphereLevelSet.h"
@@ -56,16 +56,16 @@ BOOST_PYTHON_MODULE( _GafferVDB )
 	GafferBindings::DependencyNodeClass<MeshToLevelSet>();
 	GafferBindings::DependencyNodeClass<LevelSetToMesh>();
 	GafferBindings::DependencyNodeClass<LevelSetOffset>();
-	GafferBindings::DependencyNodeClass<PointsGridToPoints>();
+	GafferBindings::DependencyNodeClass<PointsFieldToPoints>();
 	GafferBindings::DependencyNodeClass<SphereLevelSet>();
 	GafferBindings::DependencyNodeClass<PointsToLevelSet>();
 	GafferBindings::DependencyNodeClass<VolumeScatter>();
 
 	{
-		scope s = GafferBindings::DependencyNodeClass<DeleteGrids>();
-		enum_<DeleteGrids::Mode>( "Mode" )
-			.value( "Keep", DeleteGrids::Keep )
-			.value( "Delete", DeleteGrids::Delete )
+		scope s = GafferBindings::DependencyNodeClass<DeleteFields>();
+		enum_<DeleteFields::Mode>( "Mode" )
+			.value( "Keep", DeleteFields::Keep )
+			.value( "Delete", DeleteFields::Delete )
 		;
 	}
 

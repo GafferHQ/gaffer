@@ -3418,7 +3418,7 @@ class RendererTest( GafferTest.TestCase ) :
 			)
 		)
 
-		vdb = IECoreVDB.VDBObject( str( pathlib.Path( __file__ ).parents[2] / "GafferVDBTest" / "data" / "smoke.vdb" ) )
+		vdb = IECoreVDB.VDBObject.load( str( pathlib.Path( __file__ ).parents[2] / "GafferVDBTest" / "data" / "smoke.vdb" ) )
 		volume = renderer.object(
 			"/vdb",
 			vdb,
@@ -3503,7 +3503,7 @@ class RendererTest( GafferTest.TestCase ) :
 			)
 		)
 
-		vdb = IECoreVDB.VDBObject( str( pathlib.Path( __file__ ).parents[2] / "GafferVDBTest" / "data" / "smoke.vdb" ) )
+		vdb = IECoreVDB.VDBObject.load( str( pathlib.Path( __file__ ).parents[2] / "GafferVDBTest" / "data" / "smoke.vdb" ) )
 		volume = renderer.object(
 			"/vdb",
 			vdb,

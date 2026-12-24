@@ -61,8 +61,8 @@ class GAFFERVDB_API VolumeScatter : public GafferScene::BranchCreator
 		Gaffer::StringPlug *namePlug();
 		const Gaffer::StringPlug *namePlug() const;
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *densityPlug();
 		const Gaffer::FloatPlug *densityPlug() const;

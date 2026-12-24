@@ -69,7 +69,7 @@ VolumeScatter::VolumeScatter( const std::string &name )
 	storeIndexOfNextChild(g_firstPlugIndex);
 
 	addChild( new StringPlug( "name", Plug::In, "scatter" ) );
-	addChild( new StringPlug( "grid", Plug::In, "density" ) );
+	addChild( new StringPlug( "field", Plug::In, "density" ) );
 	addChild( new FloatPlug( "density", Plug::In, 1.0f, 0.0f ) );
 	addChild( new StringPlug( "pointType", Plug::In, "gl:point" ) );
 }
@@ -88,12 +88,12 @@ const Gaffer::StringPlug *VolumeScatter::namePlug() const
 	return getChild<StringPlug>( g_firstPlugIndex + 0 );
 }
 
-Gaffer::StringPlug *VolumeScatter::gridPlug()
+Gaffer::StringPlug *VolumeScatter::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 1 );
 }
 
-const Gaffer::StringPlug *VolumeScatter::gridPlug() const
+const Gaffer::StringPlug *VolumeScatter::fieldPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 1 );
 }
@@ -181,7 +181,7 @@ bool VolumeScatter::affectsBranchObject( const Gaffer::Plug *input ) const
 {
 	return
 		input == inPlug()->objectPlug() ||
-		input == gridPlug() ||
+		input == fieldPlug() ||
 		input == densityPlug() ||
 		input == pointTypePlug()
 	;
@@ -194,7 +194,7 @@ void VolumeScatter::hashBranchObject( const ScenePath &sourcePath, const ScenePa
 		BranchCreator::hashBranchObject( sourcePath, branchPath, context, h );
 
 		h.append( inPlug()->objectHash( sourcePath ) );
-		gridPlug()->hash( h );
+		fieldPlug()->hash( h );
 		densityPlug()->hash( h );
 		pointTypePlug()->hash( h );
 		return;
@@ -237,18 +237,23 @@ IECore::ConstObjectPtr VolumeScatter::computeBranchObject( const ScenePath &sour
 		return outPlug()->objectPlug()->defaultValue();
 	}
 
-	std::string gridName = gridPlug()->getValue();
+	std::string fieldName = fieldPlug()->getValue();
 
-	openvdb::GridBase::ConstPtr grid = vdbObject->findGrid( gridName );
-
-	if ( !grid )
+	VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+	if( !field )
 	{
 		// The classic question: should we raising an exception here?
 		// It would be much easier to debug failures if we raised errors, but a user might
 		// also want to run this on a large number of objects with poor QC, and not want
 		// to fail the whole render because one of them is bad. Maybe we should have a
 		// toggle for whether to raise exceptions? Currently matching LevelSetToMesh
-		// and just ignoring missing grids.
+		// and just ignoring missing fields.
+		return outPlug()->objectPlug()->defaultValue();
+	}
+	openvdb::GridBase::ConstPtr grid = field->grid();
+
+	if ( !grid )
+	{
 		return outPlug()->objectPlug()->defaultValue();
 	}
 

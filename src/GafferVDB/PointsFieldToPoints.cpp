@@ -34,7 +34,7 @@
 //
 //////////////////////////////////////////////////////////////////////////
 
-#include "GafferVDB/PointsGridToPoints.h"
+#include "GafferVDB/PointsFieldToPoints.h"
 
 #include "IECoreVDB/VDBObject.h"
 
@@ -441,74 +441,74 @@ IECoreScene::PointsPrimitivePtr createPointsPrimitive( openvdb::GridBase::ConstP
 
 } //namespace
 
-GAFFER_NODE_DEFINE_TYPE( PointsGridToPoints );
+GAFFER_NODE_DEFINE_TYPE( PointsFieldToPoints );
 
-size_t PointsGridToPoints::g_firstPlugIndex = 0;
+size_t PointsFieldToPoints::g_firstPlugIndex = 0;
 
-PointsGridToPoints::PointsGridToPoints( const std::string &name )
+PointsFieldToPoints::PointsFieldToPoints( const std::string &name )
 	:	ObjectProcessor( name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 
-	addChild( new StringPlug( "grid", Plug::In, "points" ) );
+	addChild( new StringPlug( "field", Plug::In, "points" ) );
 
 	// 'names' & 'invertNames' match PrimitiveVariableProcessor
 	addChild( new StringPlug( "names" ) );
 	addChild( new BoolPlug( "invertNames" ) );
 }
 
-PointsGridToPoints::~PointsGridToPoints()
+PointsFieldToPoints::~PointsFieldToPoints()
 {
 }
 
-Gaffer::StringPlug *PointsGridToPoints::gridPlug()
-{
-	return getChild<StringPlug>( g_firstPlugIndex );
-}
-
-const Gaffer::StringPlug *PointsGridToPoints::gridPlug() const
+Gaffer::StringPlug *PointsFieldToPoints::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
 
-Gaffer::StringPlug *PointsGridToPoints::namesPlug()
+const Gaffer::StringPlug *PointsFieldToPoints::fieldPlug() const
+{
+	return getChild<StringPlug>( g_firstPlugIndex );
+}
+
+Gaffer::StringPlug *PointsFieldToPoints::namesPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 1 );
 }
 
-const Gaffer::StringPlug *PointsGridToPoints::namesPlug() const
+const Gaffer::StringPlug *PointsFieldToPoints::namesPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 1);
 }
 
-Gaffer::BoolPlug *PointsGridToPoints::invertNamesPlug()
+Gaffer::BoolPlug *PointsFieldToPoints::invertNamesPlug()
 {
 	return getChild<BoolPlug>( g_firstPlugIndex + 2 );
 }
 
-const Gaffer::BoolPlug *PointsGridToPoints::invertNamesPlug() const
+const Gaffer::BoolPlug *PointsFieldToPoints::invertNamesPlug() const
 {
 	return getChild<BoolPlug>( g_firstPlugIndex + 2 );
 }
 
-bool PointsGridToPoints::affectsProcessedObject( const Gaffer::Plug *input ) const
+bool PointsFieldToPoints::affectsProcessedObject( const Gaffer::Plug *input ) const
 {
 	return
 		ObjectProcessor::affectsProcessedObject( input ) ||
-		input == gridPlug() || input == namesPlug() || input == invertNamesPlug()
+		input == fieldPlug() || input == namesPlug() || input == invertNamesPlug()
 	;
 }
 
-void PointsGridToPoints::hashProcessedObject( const ScenePath &path, const Gaffer::Context *context, IECore::MurmurHash &h ) const
+void PointsFieldToPoints::hashProcessedObject( const ScenePath &path, const Gaffer::Context *context, IECore::MurmurHash &h ) const
 {
 	ObjectProcessor::hashProcessedObject( path, context, h );
 
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	namesPlug()->hash( h );
 	invertNamesPlug()->hash ( h );
 }
 
-IECore::ConstObjectPtr PointsGridToPoints::computeProcessedObject( const ScenePath &path, const Gaffer::Context *context, const IECore::Object *inputObject ) const
+IECore::ConstObjectPtr PointsFieldToPoints::computeProcessedObject( const ScenePath &path, const Gaffer::Context *context, const IECore::Object *inputObject ) const
 {
 	const VDBObject *vdbObject = runTimeCast<const VDBObject>( inputObject );
 	if( !vdbObject )
@@ -516,8 +516,13 @@ IECore::ConstObjectPtr PointsGridToPoints::computeProcessedObject( const ScenePa
 		return inputObject;
 	}
 
-	openvdb::GridBase::ConstPtr grid = vdbObject->findGrid( gridPlug()->getValue() );
+	VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldPlug()->getValue() );
+	if( !field )
+	{
+		return inputObject;
+	}
 
+	openvdb::GridBase::ConstPtr grid = field->grid();
 	if ( !grid )
 	{
 		return inputObject;

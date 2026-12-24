@@ -91,11 +91,11 @@ Gaffer.Metadata.registerNode(
 		"sortPrimitiveVariable" : { "plugValueWidget:type" : "" },
 		"sortOrder" : { "plugValueWidget:type" : "" },
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			Name of the level set grid to create in the VDB object.
+			Name of the level set field to create in the VDB object.
 			"""
 
 		},
@@ -104,7 +104,7 @@ Gaffer.Metadata.registerNode(
 
 			"description" :
 			"""
-			Size of the voxel in the level set grid. Smaller voxel sizes will increase resolution, take more memory & longer to process.
+			Size of the voxel in the level set field. Smaller voxel sizes will increase resolution, take more memory & longer to process.
 			"""
 
 		},

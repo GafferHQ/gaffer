@@ -61,8 +61,8 @@ class GAFFERVDB_API MeshToLevelSet : public GafferScene::MergeObjects
 
 		GAFFER_NODE_DECLARE_TYPE( GafferVDB::MeshToLevelSet, MeshToLevelSetTypeId, GafferScene::MergeObjects );
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *voxelSizePlug();
 		const Gaffer::FloatPlug *voxelSizePlug() const;

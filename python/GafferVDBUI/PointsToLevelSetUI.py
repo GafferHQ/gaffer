@@ -108,11 +108,11 @@ Gaffer.Metadata.registerNode(
 
 		},
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			Name of the level set grid to be created.
+			Name of the level set field to be created.
 			"""
 
 		},
@@ -121,7 +121,7 @@ Gaffer.Metadata.registerNode(
 
 			"description" :
 			"""
-			Size of a voxel in the level set grid, specified in local space. Smaller voxel
+			Size of a voxel in the level set field, specified in local space. Smaller voxel
 			sizes will increase resolution, but take more memory and computation time.
 			"""
 		},

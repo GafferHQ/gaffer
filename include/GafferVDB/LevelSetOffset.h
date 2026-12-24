@@ -57,8 +57,8 @@ class GAFFERVDB_API LevelSetOffset : public GafferScene::Deformer
 
 		GAFFER_NODE_DECLARE_TYPE( GafferVDB::LevelSetOffset, LevelSetOffsetTypeId, GafferScene::Deformer );
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *offsetPlug();
 		const Gaffer::FloatPlug *offsetPlug() const;

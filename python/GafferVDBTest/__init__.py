@@ -38,10 +38,10 @@ from .VDBTestCase import VDBTestCase
 from .MeshToLevelSetTest import MeshToLevelSetTest
 from .LevelSetToMeshTest import LevelSetToMeshTest
 from .LevelSetOffsetTest import LevelSetOffsetTest
-from .PointsGridToPointsTest import PointsGridToPointsTest
+from .PointsFieldToPointsTest import PointsFieldToPointsTest
 from .ModuleTest import ModuleTest
 from .SphereLevelSetTest import SphereLevelSetTest
 from .PointsToLevelSetTest import PointsToLevelSetTest
 from .VolumeScatterTest import VolumeScatterTest
-from .DeleteGridsTest import DeleteGridsTest
+from .DeleteFieldsTest import DeleteFieldsTest
 from .LevelSetSmoothTest import LevelSetSmoothTest

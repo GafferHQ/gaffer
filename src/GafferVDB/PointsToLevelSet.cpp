@@ -151,7 +151,7 @@ PointsToLevelSet::PointsToLevelSet( const std::string &name )
 	addChild( new BoolPlug( "useVelocity", Plug::In, false ) );
 	addChild( new StringPlug( "velocity", Plug::In, "velocity" ) );
 	addChild( new FloatPlug( "velocityScale", Plug::In, 1.0f ) );
-	addChild( new StringPlug( "grid", Plug::In, "surface") );
+	addChild( new StringPlug( "field", Plug::In, "surface") );
 	addChild( new FloatPlug( "voxelSize", Plug::In, 0.1f, 0.0001f ) );
 	addChild( new FloatPlug( "halfBandwidth", Plug::In, 3.0f, 0.0001f ) );
 }
@@ -210,12 +210,12 @@ const Gaffer::FloatPlug *PointsToLevelSet::velocityScalePlug() const
 	return getChild<FloatPlug>( g_firstPlugIndex + 4 );
 }
 
-Gaffer::StringPlug *PointsToLevelSet::gridPlug()
+Gaffer::StringPlug *PointsToLevelSet::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 5 );
 }
 
-const Gaffer::StringPlug *PointsToLevelSet::gridPlug() const
+const Gaffer::StringPlug *PointsToLevelSet::fieldPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex + 5 );
 }
@@ -249,7 +249,7 @@ bool PointsToLevelSet::affectsProcessedObject( const Gaffer::Plug *input ) const
 		input == useVelocityPlug() ||
 		input == velocityPlug() ||
 		input == velocityScalePlug() ||
-		input == gridPlug() ||
+		input == fieldPlug() ||
 		input == voxelSizePlug() ||
 		input == halfBandwidthPlug()
 	;
@@ -265,7 +265,7 @@ void PointsToLevelSet::hashProcessedObject( const ScenePath &path, const Gaffer:
 	velocityPlug()->hash( h );
 	velocityScalePlug()->hash( h );
 	h.append( context->getFramesPerSecond() );
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	voxelSizePlug()->hash( h );
 	halfBandwidthPlug()->hash ( h );
 }
@@ -284,7 +284,8 @@ IECore::ConstObjectPtr PointsToLevelSet::computeProcessedObject( const ScenePath
 	openvdb::FloatGrid::Ptr grid = openvdb::FloatGrid::create( /* background = */ halfBandwidth * voxelSize );
 	grid->setGridClass( openvdb::GRID_LEVEL_SET );
 	grid->setTransform( openvdb::math::Transform::createLinearTransform( voxelSize ) );
-	grid->setName( gridPlug()->getValue() );
+	const std::string fieldName = fieldPlug()->getValue();
+	grid->setName( fieldName );
 
 	Interrupter interrupter( context->canceller() );
 	openvdb::tools::ParticlesToLevelSet<openvdb::FloatGrid, void, Interrupter> particlesToLevelSet( *grid, &interrupter );
@@ -319,7 +320,7 @@ IECore::ConstObjectPtr PointsToLevelSet::computeProcessedObject( const ScenePath
 	}
 
 	VDBObjectPtr result = new VDBObject();
-	result->insertGrid( grid );
+	result->insertField( fieldName, grid );
 
 	return result;
 }

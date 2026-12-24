@@ -15,7 +15,7 @@
 #        disclaimer in the documentation and/or other materials provided with
 #        the distribution.
 #
-#      * Neither the name of Image Engine Design Inc nor the names of
+#      * Neither the name of John Haddon nor the names of
 #        any other contributors to this software may be used to endorse or
 #        promote products derived from this software without specific prior
 #        written permission.
@@ -34,47 +34,26 @@
 #
 ##########################################################################
 
-import IECore
-
+import Gaffer
 import GafferVDB
-import GafferVDBTest
-import GafferScene
 
-class DeleteGridsTest( GafferVDBTest.VDBTestCase ) :
+GafferVDB.DeleteGrids = GafferVDB.DeleteFields
+GafferVDB.PointsGridToPoints = GafferVDB.PointsFieldToPoints
 
-	def test( self ) :
+for n in [
+	GafferVDB.DeleteFields,
+	GafferVDB.LevelSetSmooth,
 
-		smoke = GafferScene.SceneReader()
-		smoke["fileName"].setValue( self.dataDir / "smoke.vdb" )
-		self.assertEqual( smoke["out"].object( "/vdb" ).gridNames(), [ "density" ] )
+] :
+	Gaffer.Metadata.registerValue( n, "compatibility:childAlias:grids", "fields" )
 
-		points = GafferScene.SceneReader()
-		points["fileName"].setValue( self.dataDir / "points.vdb" )
-		self.assertEqual( points["out"].object( "/vdb" ).gridNames(), [ "points" ] )
-
-		group = GafferScene.Group()
-		group["in"][0].setInput( smoke["out"] )
-		group["in"][1].setInput( points["out"] )
-
-		pathFilter = GafferScene.PathFilter()
-
-		deleteGrids = GafferVDB.DeleteGrids()
-		deleteGrids["in"].setInput( group["out"] )
-		deleteGrids["filter"].setInput( pathFilter["out"] )
-
-		self.assertScenesEqual( deleteGrids["out"], deleteGrids["in"] )
-		self.assertSceneHashesEqual( deleteGrids["out"], deleteGrids["in"] )
-
-		pathFilter["paths"].setValue(
-			IECore.StringVectorData( [ "/group/*" ] )
-		)
-
-		self.assertScenesEqual( deleteGrids["out"], deleteGrids["in"] )
-
-		deleteGrids["grids"].setValue( "points" )
-		self.assertEqual( deleteGrids["out"].object( "/group/vdb" ).gridNames(), [ "density" ] )
-		self.assertEqual( deleteGrids["out"].object( "/group/vdb1" ).gridNames(), [] )
-
-		deleteGrids["mode"].setValue( deleteGrids.Mode.Keep )
-		self.assertEqual( deleteGrids["out"].object( "/group/vdb" ).gridNames(), [] )
-		self.assertEqual( deleteGrids["out"].object( "/group/vdb1" ).gridNames(), [ "points" ] )
+for n in [
+	GafferVDB.LevelSetOffset,
+	GafferVDB.LevelSetToMesh,
+	GafferVDB.MeshToLevelSet,
+	GafferVDB.PointsFieldToPoints,
+	GafferVDB.PointsToLevelSet,
+	GafferVDB.SphereLevelSet,
+	GafferVDB.VolumeScatter,
+] :
+	Gaffer.Metadata.registerValue( n, "compatibility:childAlias:grid", "field" )

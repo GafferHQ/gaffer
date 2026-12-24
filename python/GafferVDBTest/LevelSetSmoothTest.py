@@ -152,11 +152,12 @@ class LevelSetSmoothTest( GafferVDBTest.VDBTestCase ) :
 
 				smoothedLevelSet = smooth["out"].object( "/cube" )
 				self.assertIsInstance( smoothedLevelSet, IECoreVDB.VDBObject )
-				self.assertEqual( smoothedLevelSet.gridNames(), [ "surface" ] )
+				self.assertEqual( smoothedLevelSet.fieldNames(), [ "surface" ] )
 
 				self.assertNotEqual( smoothedLevelSet, inputLevelSet )
 
-				grid = smoothedLevelSet.findGrid( "surface" )
+				field = smoothedLevelSet.writableField( "surface" )
+				grid = field.grid()
 				self.assertEqual( grid.gridClass, "level set" )
 
 	def testRadiusDoesntAffectMeanCurvatureLaplacianAndFillet( self ) :
@@ -273,7 +274,7 @@ class LevelSetSmoothTest( GafferVDBTest.VDBTestCase ) :
 					self.assertScenesEqual( smooth["out"], meshToLevelSet["out"] )
 					self.assertSceneHashesEqual( smooth["out"], meshToLevelSet["out"] )
 
-	def testGridName( self ) :
+	def testFieldName( self ) :
 
 		cube = GafferScene.Cube()
 
@@ -283,29 +284,29 @@ class LevelSetSmoothTest( GafferVDBTest.VDBTestCase ) :
 		meshToLevelSet = GafferVDB.MeshToLevelSet()
 		meshToLevelSet["in"].setInput( cube["out"] )
 		meshToLevelSet["filter"].setInput( pathFilter["out"] )
-		meshToLevelSet["grid"].setValue( "custom" )
+		meshToLevelSet["field"].setValue( "custom" )
 
 		smooth = GafferVDB.LevelSetSmooth()
 		smooth["in"].setInput( meshToLevelSet["out"] )
 		smooth["filter"].setInput( pathFilter["out"] )
-		smooth["grids"].setValue( "custom" )
+		smooth["fields"].setValue( "custom" )
 
 		smoothedLevelSet = smooth["out"].object( "/cube" )
 		self.assertIsInstance( smoothedLevelSet, IECoreVDB.VDBObject )
-		self.assertEqual( smoothedLevelSet.gridNames(), [ "custom" ] )
+		self.assertEqual( smoothedLevelSet.fieldNames(), [ "custom" ] )
 		self.assertNotEqual( smoothedLevelSet, meshToLevelSet["out"].object( "/cube" ) )
 
-		smooth["grids"].setValue( "missing" )
-		missingGridLevelSet = smooth["out"].object( "/cube" )
+		smooth["fields"].setValue( "missing" )
+		missingFieldLevelSet = smooth["out"].object( "/cube" )
 
-		self.assertIsInstance( missingGridLevelSet, IECoreVDB.VDBObject )
-		self.assertEqual( missingGridLevelSet.gridNames(), [ "custom" ] )
-		self.assertEqual( missingGridLevelSet, meshToLevelSet["out"].object( "/cube" ) )
+		self.assertIsInstance( missingFieldLevelSet, IECoreVDB.VDBObject )
+		self.assertEqual( missingFieldLevelSet.fieldNames(), [ "custom" ] )
+		self.assertEqual( missingFieldLevelSet, meshToLevelSet["out"].object( "/cube" ) )
 
-		smooth["grids"].setValue( "*" )
+		smooth["fields"].setValue( "*" )
 		wildcardLevelSet = smooth["out"].object( "/cube" )
 		self.assertIsInstance( wildcardLevelSet, IECoreVDB.VDBObject )
-		self.assertEqual( wildcardLevelSet.gridNames(), [ "custom" ] )
+		self.assertEqual( wildcardLevelSet.fieldNames(), [ "custom" ] )
 		self.assertEqual( wildcardLevelSet, smoothedLevelSet )
 
 	def testNonVDBsPassThrough( self ) :
@@ -365,8 +366,8 @@ class LevelSetSmoothTest( GafferVDBTest.VDBTestCase ) :
 		vdb = script["smooth"]["out"].object( "/sphere" )
 
 		self.assertEqual(
-			vdbAfterCancellation.findGrid( "surface" ).activeVoxelCount(),
-			vdb.findGrid( "surface" ).activeVoxelCount(),
+			vdbAfterCancellation.writableField( "surface" ).grid().activeVoxelCount(),
+			vdb.writableField( "surface" ).grid().activeVoxelCount(),
 		)
 
 	def testParallelGetValueComputesObjectOnce( self ) :
@@ -380,6 +381,6 @@ class LevelSetSmoothTest( GafferVDBTest.VDBTestCase ) :
 		smooth = GafferVDB.LevelSetSmooth()
 		smooth["in"].setInput( reader["out"] )
 		smooth["filter"].setInput( pathFilter["out"] )
-		smooth["grids"].setValue( "ls_sphere" )
+		smooth["fields"].setValue( "ls_sphere" )
 
 		self.assertParallelGetValueComputesObjectOnce( smooth["out"], "/vdb" )

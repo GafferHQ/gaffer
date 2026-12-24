@@ -34,55 +34,50 @@
 #
 ##########################################################################
 
-import GafferTest
-
+import Gaffer
 import GafferVDB
-import IECore
-import IECoreScene
-import IECoreVDB
-import GafferVDBTest
-import GafferScene
 
-import imath
+Gaffer.Metadata.registerNode(
 
+	GafferVDB.PointsFieldToPoints,
 
-class PointsGridToPointsTest( GafferVDBTest.VDBTestCase ) :
-	def setUp( self ) :
-		GafferVDBTest.VDBTestCase.setUp( self )
-		self.sourcePath = self.dataDir / "points.vdb"
-		self.sceneInterface = IECoreScene.SceneInterface.create( str( self.sourcePath ), IECore.IndexedIO.OpenMode.Read )
+	"description",
+	"""
+	Converts a points field in a VDB object to a points primitive.
+	""",
 
-	def testCanConvertPointsGridToPoints( self ) :
+	plugs = {
 
-		sceneReader = GafferScene.SceneReader( "SceneReader" )
-		sceneReader["fileName"].setValue( self.sourcePath )
+		"field" : {
 
-		pointsFilter = GafferScene.PathFilter()
-		pointsFilter["paths"].setValue( IECore.StringVectorData( [ "/vdb" ] ) )
+			"description" :
+			"""
+			Name of the points field in the VDB to create a points primitive from.
+			"""
 
-		pointsGridToPoints = GafferVDB.PointsGridToPoints( "PointsGridToPoints" )
-		pointsGridToPoints["in"].setInput( sceneReader["out"] )
-		pointsGridToPoints["filter"].setInput( pointsFilter["out"] )
+		},
 
-		points = pointsGridToPoints["out"].object("/vdb")
+		"names" : {
 
-		self.assertTrue( isinstance( points, IECoreScene.PointsPrimitive ) )
-		self.assertTrue( "P" in points )
-		self.assertEqual( len( points["P"].data), 8 )
-		self.assertEqual( points["P"].data[0], imath.V3f( -0.500004232, 0.366468042, 0.261457711  ) )
+			"description" :
+			"""
+			The names of the primitive variables to be extracted from VDB points field.
+			Names should be separated by spaces, and Gaffer's
+			standard wildcard characters may be used.
+			"""
 
-	def testVDBObjectLeftUnchangedIfIncorrectGrid( self ) :
+		},
 
-		sceneReader = GafferScene.SceneReader( "SceneReader" )
-		sceneReader["fileName"].setValue( self.sourcePath )
+		"invertNames" : {
 
-		pointsFilter = GafferScene.PathFilter()
-		pointsFilter["paths"].setValue( IECore.StringVectorData( [ "/vdb" ] ) )
+			"description" :
+			"""
+			When on, the primitive variables matched by names
+			are not extracted, and the non-matching primitive
+			variables are extracted instead.
+			"""
 
-		pointsGridToPoints = GafferVDB.PointsGridToPoints( "PointsGridToPoints" )
-		pointsGridToPoints["in"].setInput( sceneReader["out"] )
-		pointsGridToPoints["filter"].setInput( pointsFilter["out"] )
-		pointsGridToPoints["grid"].setValue( "nogridhere" )
+		},
 
-		vdb = pointsGridToPoints["out"].object("/vdb")
-		self.assertTrue( isinstance( vdb, IECoreVDB.VDBObject) )
+	}
+)

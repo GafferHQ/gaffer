@@ -63,7 +63,7 @@ LevelSetOffset::LevelSetOffset( const std::string &name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 
-	addChild( new StringPlug( "grid", Plug::In, "surface") );
+	addChild( new StringPlug( "field", Plug::In, "surface") );
 	addChild( new FloatPlug( "offset", Plug::In, 0.5) );
 }
 
@@ -71,12 +71,12 @@ LevelSetOffset::~LevelSetOffset()
 {
 }
 
-Gaffer::StringPlug *LevelSetOffset::gridPlug()
+Gaffer::StringPlug *LevelSetOffset::fieldPlug()
 {
 	return  getChild<StringPlug>( g_firstPlugIndex );
 }
 
-const Gaffer::StringPlug *LevelSetOffset::gridPlug() const
+const Gaffer::StringPlug *LevelSetOffset::fieldPlug() const
 {
 	return  getChild<StringPlug>( g_firstPlugIndex );
 }
@@ -95,7 +95,7 @@ bool LevelSetOffset::affectsProcessedObject( const Gaffer::Plug *input ) const
 {
 	return
 		Deformer::affectsProcessedObject( input ) ||
-		input == gridPlug() ||
+		input == fieldPlug() ||
 		input == offsetPlug()
 	;
 }
@@ -104,7 +104,7 @@ void LevelSetOffset::hashProcessedObject( const ScenePath &path, const Gaffer::C
 {
 	Deformer::hashProcessedObject( path, context, h );
 
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	offsetPlug()->hash( h );
 }
 
@@ -116,10 +116,15 @@ IECore::ConstObjectPtr LevelSetOffset::computeProcessedObject( const ScenePath &
 		return inputObject;
 	}
 
-	std::string gridName = gridPlug()->getValue();
+	std::string fieldName = fieldPlug()->getValue();
 
-	openvdb::GridBase::ConstPtr gridBase = vdbObject->findGrid( gridName );
+	VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+	if( !field )
+	{
+		return inputObject;
+	}
 
+	openvdb::GridBase::ConstPtr gridBase = field->grid();
 	if (!gridBase)
 	{
 		return inputObject;
@@ -142,7 +147,7 @@ IECore::ConstObjectPtr LevelSetOffset::computeProcessedObject( const ScenePath &
 
 	if( !newGrid )
 	{
-		throw IECore::Exception( fmt::format( "Unable to offset grid '{}' with type {}", gridName, gridBase->type() ) );
+		throw IECore::Exception( fmt::format( "Unable to offset field '{}' with type {}", fieldName, gridBase->type() ) );
 	}
 
 	// If the interrupter has stopped the VDB operation, throw
@@ -151,7 +156,7 @@ IECore::ConstObjectPtr LevelSetOffset::computeProcessedObject( const ScenePath &
 
 	VDBObjectPtr newVDBObject = vdbObject->copy();
 
-	newVDBObject->insertGrid( newGrid );
+	newVDBObject->insertField( fieldName, newGrid );
 
 	return newVDBObject;
 }

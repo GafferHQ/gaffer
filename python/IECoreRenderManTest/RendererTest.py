@@ -3250,7 +3250,7 @@ class RendererTest( GafferTest.TestCase ) :
 
 		sphere = renderer.object(
 			"sphere",
-			IECoreVDB.VDBObject( "./python/GafferArnoldTest/volumes/sphere.vdb" ),
+			IECoreVDB.VDBObject.load( "./python/GafferArnoldTest/volumes/sphere.vdb" ),
 			renderer.attributes( IECore.CompoundObject( {
 				"ri:surface" : IECoreScene.ShaderNetwork(
 					shaders = {
