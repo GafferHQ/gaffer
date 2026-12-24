@@ -76,6 +76,11 @@ class DelightRenderTest( GafferSceneTest.RenderTest ) :
 
 		pass
 
+	@unittest.skip( "3Delight backend doesn't support use of OSL shader color outputs as surface" )
+	def testForwardCompatibilityOSLShaders( self ) :
+
+		pass
+
 	def _createConstantShader( self ) :
 
 		shader = GafferOSL.OSLShader()
