@@ -39,6 +39,8 @@
 #include "IECoreDelight/NodeAlgo.h"
 #include "IECoreDelight/ParameterList.h"
 
+#include "IECore/SimpleTypedData.h"
+
 #include "fmt/format.h"
 
 #include <unordered_set>
@@ -63,28 +65,35 @@ bool convert( const IECoreScenePreview::Renderer::Samples<const IECoreVDB::VDBOb
 
 	ParameterList parameters;
 
-	if( !object->unmodifiedFromFile() )
+	const std::string fileName = object->fileName();
+
+	if( fileName.empty() )
 	{
 		IECore::msg( IECore::Msg::Warning, "IECoreDelight", "Modified VDB data is not supported" );
 		return false;
 	}
 
-	std::vector<std::string> gridNames = object->gridNames();
-	std::unordered_set<std::string> gridNameSet( gridNames.begin(), gridNames.end() );
+	std::vector<std::string> fieldNames = object->fieldNames();
+	std::unordered_set<std::string> fieldNameSet( fieldNames.begin(), fieldNames.end() );
 
+	std::vector<IECore::StringDataPtr> grids;  // Strings need to be kept alive until the attributes are set.
 	for( const auto &[grid, candidates] : g_gridCandidates )
 	{
 		for( const auto &candidate : candidates )
 		{
-			if( gridNameSet.find( candidate ) != gridNameSet.end() )
+			if( fieldNameSet.find( candidate ) != fieldNameSet.end() )
 			{
-				parameters.add( grid.c_str(), candidate );
+				/// \todo This will read the grid tree, we should have a way to get just the file name, index, etc. without reading additional data.
+				IECoreVDB::VDBObject::ConstFieldPtr field = object->readableField( candidate );
+				assert( field );
+				grids.push_back( new IECore::StringData( field->uniqueGridName() ) );
+				parameters.add( grid.c_str(), grids.back().get() );
 				break;
 			}
 		}
 	}
 
-	const std::string fileName = object->fileName();
+	/// \todo Determine if the VDBObject accounts for all grids from a file, not just all grids belong to the same file.
 
 	if( !parameters.size() )
 	{

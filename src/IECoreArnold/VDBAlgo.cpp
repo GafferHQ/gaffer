@@ -94,10 +94,17 @@ UCharVectorDataPtr createMemoryBuffer(const IECoreVDB::VDBObject* vdbObject)
 	openvdb::io::Stream vdbStream( memoryStream );
 
 	openvdb::GridCPtrVec gridsToWrite;
-	std::vector<std::string> gridNames = vdbObject->gridNames();
-	for( const std::string& gridName : gridNames )
+	std::vector<std::string> fieldNames = vdbObject->fieldNames();
+	for( const std::string &fieldName : fieldNames )
 	{
-		gridsToWrite.push_back( vdbObject->findGrid( gridName ) );
+		if( IECoreVDB::VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName ) )
+		{
+			gridsToWrite.push_back( field->grid() );
+		}
+		else
+		{
+			msg( Msg::Level::Warning, "IECoreArnold::VDBAlgo::createMemoryBuffer()", fmt::format( "Data for field \"{}\" not found, skipping.", fieldName ) );
+		}
 	}
 	vdbStream.write( gridsToWrite );
 
@@ -106,11 +113,18 @@ UCharVectorDataPtr createMemoryBuffer(const IECoreVDB::VDBObject* vdbObject)
 
 StringVectorDataPtr gridsParameter( const IECoreVDB::VDBObject *vdbObject )
 {
+	/// \todo This will not match grids such as `density_level_2[1]` - a mipmapped grid
+	/// with duplicate names. Does Arnold support that and we should change the regex?
+	/// If so, `name = match[1]` needs to add the index.
 	static const std::regex g_mipMapLevelRegex( "(.*)_level_[0-9]+" );
 
 	vector<string> result;
-	for( auto name : vdbObject->gridNames() )
+	const bool fromMemory = vdbObject->fileName().empty();
+	for( const auto &fieldName : vdbObject->fieldNames() )
 	{
+		/// \todo This will read the grid tree, we should have a way to get just the file name, index, etc. without reading additional data.
+		IECoreVDB::VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+		std::string name = fromMemory ? field->grid()->getName() : field->uniqueGridName();
 		std::smatch match;
 		if( std::regex_match( name, match, g_mipMapLevelRegex ) )
 		{
@@ -137,9 +151,10 @@ CompoundDataPtr createParameters(const IECoreVDB::VDBObject* vdbObject)
 
 	compoundData[g_gridParam] = gridsParameter( vdbObject );
 
-	if ( vdbObject->unmodifiedFromFile() )
+	const std::string fileName = vdbObject->fileName();
+	if ( !fileName.empty() )
 	{
-		compoundData[g_filenameParam] = new StringData( vdbObject->fileName() );
+		compoundData[g_filenameParam] = new StringData( fileName );
 	}
 	else
 	{
