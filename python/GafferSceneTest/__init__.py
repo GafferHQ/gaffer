@@ -134,7 +134,6 @@ from .CollectPrimitiveVariablesTest import CollectPrimitiveVariablesTest
 from .PrimitiveVariableExistsTest import PrimitiveVariableExistsTest
 from .CollectTransformsTest import CollectTransformsTest
 from .CameraTweaksTest import CameraTweaksTest
-from .FilterProcessorTest import FilterProcessorTest
 from .UDIMQueryTest import UDIMQueryTest
 from .WireframeTest import WireframeTest
 from .ContextSanitiserTest import ContextSanitiserTest

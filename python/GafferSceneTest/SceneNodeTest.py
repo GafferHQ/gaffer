@@ -103,14 +103,7 @@ class SceneNodeTest( GafferSceneTest.SceneTestCase ) :
 
 	def testDefaultNames( self ) :
 
-		self.assertDefaultNamesAreCorrect(
-			GafferScene,
-			namesToIgnore = {
-				"SceneSwitch", "ShaderSwitch", "FilterSwitch",
-				"DeleteSceneContextVariables", "SceneContextVariables", "SceneTimeWarp",
-				"SceneLoop", "LightTweaks"
-			}
-		)
+		self.assertDefaultNamesAreCorrect( GafferScene, namesToIgnore = {} )
 
 	def testRootAttributes( self ) :
 
@@ -207,7 +200,7 @@ class SceneNodeTest( GafferSceneTest.SceneTestCase ) :
 
 	def testNodesConstructWithDefaultValues( self ) :
 
-		self.assertNodesConstructWithDefaultValues( GafferScene, nodesToIgnore = { GafferScene.LightTweaks } )
+		self.assertNodesConstructWithDefaultValues( GafferScene, nodesToIgnore = {} )
 
 	def testDerivingInPython( self ) :
 

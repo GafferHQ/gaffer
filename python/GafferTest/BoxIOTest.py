@@ -125,26 +125,6 @@ class BoxIOTest( GafferTest.TestCase ) :
 		self.assertIsInstance( s2["b"]["sum"].getInput().node(), Gaffer.BoxOut )
 		self.assertTrue( s2["b"]["sum"].source().isSame( s2["b"]["a"]["sum"] ) )
 
-	def testLoadOutsideBoxVersion0_52( self ) :
-
-		s = Gaffer.ScriptNode()
-		s["fileName"].setValue( pathlib.Path( __file__ ).parent / "scripts" / "boxIOOutsideBoxVersion-0.52.0.0.gfr" )
-		s.load()
-
-		self.assertIsInstance( s["BoxIn"], Gaffer.BoxIn )
-		self.assertIsInstance( s["BoxOut"], Gaffer.BoxOut )
-		self.assertIn( "passThrough", s["BoxOut"] )
-
-	def testImportIntoBoxVersion0_52( self ) :
-
-		s = Gaffer.ScriptNode()
-		s["b"] = Gaffer.Box()
-
-		s.executeFile( pathlib.Path( __file__ ).parent / "scripts" / "boxIOOutsideBoxVersion-0.52.0.0.gfr", parent = s["b"] )
-		self.assertIn( "in", s["b"] )
-		self.assertIn( "out", s["b"] )
-		self.assertIn( "passThrough", s["b"]["BoxOut"] )
-
 	def testCopyBareNodesIntoNewBox( self ) :
 
 		s = Gaffer.ScriptNode()

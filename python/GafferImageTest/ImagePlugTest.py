@@ -143,13 +143,7 @@ class ImagePlugTest( GafferImageTest.ImageTestCase ) :
 
 	def testDefaultNames( self ) :
 
-		self.assertDefaultNamesAreCorrect(
-			GafferImage,
-			namesToIgnore = {
-				"ImageSwitch", "ImageContextVariables", "DeleteImageContextVariables", "ImageTimeWarp",
-				"ImageLoop",
-			}
-		)
+		self.assertDefaultNamesAreCorrect( GafferImage, namesToIgnore = {} )
 		self.assertDefaultNamesAreCorrect( GafferImageTest )
 
 	def testImageHash( self ) :
