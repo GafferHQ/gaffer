@@ -45,11 +45,11 @@ Gaffer.Metadata.registerNode(
 
 	plugs = {
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			Name of the level set grid to offset in the VDB object.
+			Name of the level set field to offset in the VDB object.
 			"""
 
 		},

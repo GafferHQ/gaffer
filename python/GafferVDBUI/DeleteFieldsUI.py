@@ -39,11 +39,11 @@ import GafferVDB
 
 Gaffer.Metadata.registerNode(
 
-	GafferVDB.DeleteGrids,
+	GafferVDB.DeleteFields,
 
 	"description",
 	"""
-	Deletes grids from an OpenVDB volume.
+	Deletes fields from an OpenVDB volume.
 	""",
 
 	plugs = {
@@ -54,22 +54,22 @@ Gaffer.Metadata.registerNode(
 			"""
 			Defines how deletion is performed :
 
-			- Delete : The listed grids are deleted.
-			- Keep : The listed grids are kept, and all others are deleted.
+			- Delete : The listed fields are deleted.
+			- Keep : The listed fields are kept, and all others are deleted.
 			""",
 
-			"preset:Delete" : GafferVDB.DeleteGrids.Mode.Delete,
-			"preset:Keep" : GafferVDB.DeleteGrids.Mode.Keep,
+			"preset:Delete" : GafferVDB.DeleteFields.Mode.Delete,
+			"preset:Keep" : GafferVDB.DeleteFields.Mode.Keep,
 
 			"plugValueWidget:type" : "GafferUI.PresetsPlugValueWidget",
 
 		},
 
-		"grids" : {
+		"fields" : {
 
 			"description" :
 			"""
-			The names of the grids to be deleted (or kept
+			The names of the fields to be deleted (or kept
 			if the mode is set to Keep). Names should be separated
 			by spaces and may contain any of Gaffer's standard
 			wildcards.

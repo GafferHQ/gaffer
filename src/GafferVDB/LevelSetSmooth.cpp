@@ -115,7 +115,7 @@ LevelSetSmooth::LevelSetSmooth( const std::string &name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 
-	addChild( new StringPlug( "grids", Plug::In, "surface" ) );
+	addChild( new StringPlug( "fields", Plug::In, "surface" ) );
 	addChild( new IntPlug( "mode", Plug::In, (int)Mode::Box, (int)Mode::Box, (int)Mode::Fillet ) );
 	addChild( new IntPlug( "radius", Plug::In, 1, 0 ) );
 	addChild( new IntPlug( "iterations", Plug::In, 1, 0 ) );
@@ -125,12 +125,12 @@ LevelSetSmooth::~LevelSetSmooth()
 {
 }
 
-Gaffer::StringPlug *LevelSetSmooth::gridsPlug()
+Gaffer::StringPlug *LevelSetSmooth::fieldsPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
 
-const Gaffer::StringPlug *LevelSetSmooth::gridsPlug() const
+const Gaffer::StringPlug *LevelSetSmooth::fieldsPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
@@ -169,7 +169,7 @@ bool LevelSetSmooth::affectsProcessedObject( const Gaffer::Plug *input ) const
 {
 	return
 		Deformer::affectsProcessedObject( input ) ||
-		input == gridsPlug() ||
+		input == fieldsPlug() ||
 		input == modePlug() ||
 		input == radiusPlug() ||
 		input == iterationsPlug()
@@ -189,7 +189,7 @@ void LevelSetSmooth::hashProcessedObject( const ScenePath &path, const Gaffer::C
 	Deformer::hashProcessedObject( path, context, h );
 
 	iterationsPlug()->hash( h );
-	gridsPlug()->hash( h );
+	fieldsPlug()->hash( h );
 	modePlug()->hash( h );
 
 	if( requiresRadius )
@@ -219,20 +219,26 @@ IECore::ConstObjectPtr LevelSetSmooth::computeProcessedObject( const ScenePath &
 		return inputObject;
 	}
 
-	const std::string grids = gridsPlug()->getValue();
+	const std::string fields = fieldsPlug()->getValue();
 	VDBObjectPtr result;
 
-	for( const auto &gridName : vdbObject->gridNames() )
+	for( const auto &fieldName : vdbObject->fieldNames() )
 	{
-		if( !StringAlgo::matchMultiple( gridName, grids ) )
+		if( !StringAlgo::matchMultiple( fieldName, fields ) )
 		{
 			continue;
 		}
 
-		openvdb::GridBase::ConstPtr gridBase = vdbObject->findGrid( gridName );
+		VDBObject::ConstFieldPtr field = vdbObject->readableField( fieldName );
+		if( !field )
+		{
+			continue;
+		}
+
+		openvdb::GridBase::ConstPtr gridBase = field->grid();
 		if( gridBase->getGridClass() != openvdb::GRID_LEVEL_SET )
 		{
-			throw IECore::Exception( fmt::format( "Grid '{}' is not a level set", gridName ) );
+			throw IECore::Exception( fmt::format( "Field '{}' is not a level set", fieldName ) );
 		}
 
 		openvdb::GridBase::Ptr newGrid;
@@ -250,7 +256,7 @@ IECore::ConstObjectPtr LevelSetSmooth::computeProcessedObject( const ScenePath &
 
 		if( !newGrid )
 		{
-			throw IECore::Exception( fmt::format( "Unable to smooth grid '{}' with type {}", gridName, gridBase->type() ) );
+			throw IECore::Exception( fmt::format( "Unable to smooth field '{}' with type {}", fieldName, gridBase->type() ) );
 		}
 
 		// If the interrupter has stopped the VDB operation, throw
@@ -261,7 +267,7 @@ IECore::ConstObjectPtr LevelSetSmooth::computeProcessedObject( const ScenePath &
 		{
 			result = vdbObject->copy();
 		}
-		result->insertGrid( newGrid );
+		result->insertField( fieldName, newGrid );
 	}
 
 	return result ? result.get() : inputObject;

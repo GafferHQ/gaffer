@@ -57,8 +57,8 @@ class GAFFERVDB_API SphereLevelSet : public GafferScene::ObjectSource
 		explicit SphereLevelSet( const std::string &name=defaultName<SphereLevelSet>() );
 		~SphereLevelSet() override;
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *radiusPlug();
 		const Gaffer::FloatPlug *radiusPlug() const;

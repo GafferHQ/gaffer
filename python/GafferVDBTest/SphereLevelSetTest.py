@@ -43,20 +43,22 @@ class SphereLevelSetTest( GafferVDBTest.VDBTestCase ) :
 
 	def testCanCreateSphereLevelSet( self ) :
 		sphereLevelSet = GafferVDB.SphereLevelSet( "SphereLevelSet" )
-		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" )
+		surfaceField = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" )
+		self.assertIsNotNone( surfaceField )
+		surfaceGrid = surfaceField.grid()
 		self.assertTrue( surfaceGrid is not None )
 		self.assertEqual( surfaceGrid.gridClass, "level set" )
 
 	def testCanSetGridName( self ) :
 		sphereLevelSet = GafferVDB.SphereLevelSet( "SphereLevelSet" )
-		sphereLevelSet["grid"].setValue( "foo" )
+		sphereLevelSet["field"].setValue( "foo" )
 
-		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).findGrid( "foo" )
-		self.assertTrue( surfaceGrid is not None )
+		surfaceField = sphereLevelSet['out'].object( "vdb" ).writableField( "foo" )
+		self.assertTrue( surfaceField is not None )
 
 	def testSignedDistanceIsNearlyZeroForPointsOnSphere( self ) :
 		sphereLevelSet = GafferVDB.SphereLevelSet( "SphereLevelSet" )
-		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" )
+		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" ).grid()
 		accessor = surfaceGrid.getAccessor()
 		# default voxel size is 0.1 and radius 1.0 so the radius of the sphere in index space is 10
 		self.assertEqual( accessor.probeValue( ( 10, 0, 0 ) ) , ( 0.0, True ) )
@@ -67,7 +69,7 @@ class SphereLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		sphereLevelSet = GafferVDB.SphereLevelSet( "SphereLevelSet" )
 		sphereLevelSet["radius"].setValue( 2.0 )
 
-		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" )
+		surfaceGrid = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" ).grid()
 		accessor = surfaceGrid.getAccessor()
 		# default voxel size is 0.1 and radius 2.0 so the radius of the sphere in index space is 20
 		self.assertEqual( accessor.probeValue( ( 20, 0, 0 ) ) , ( 0.0, True ) )
@@ -92,16 +94,16 @@ class SphereLevelSetTest( GafferVDBTest.VDBTestCase ) :
 	def testVoxelCount( self ) :
 		sphereLevelSet = GafferVDB.SphereLevelSet( "SphereLevelSet" )
 
-		originalLeafCount = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" ).leafCount()
+		originalLeafCount = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" ).grid().leafCount()
 
 		sphereLevelSet["voxelSize"].setValue( 0.05 )
 		sphereLevelSet["halfWidth"].setValue( 6.0 )
-		newLeafCount = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" ).leafCount()
+		newLeafCount = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" ).grid().leafCount()
 
 		self.assertTrue( newLeafCount >  originalLeafCount )
 
 		sphereLevelSet["center"].setValue( imath.V3f( 3, 0, 0 ) )
-		translatedLeafCount = sphereLevelSet['out'].object( "vdb" ).findGrid( "surface" ).leafCount()
+		translatedLeafCount = sphereLevelSet['out'].object( "vdb" ).writableField( "surface" ).grid().leafCount()
 		self.assertTrue( abs( translatedLeafCount - newLeafCount ) < 10 )
 
 	def testParallelGetValueComputesObjectOnce( self ) :

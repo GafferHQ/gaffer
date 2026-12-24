@@ -1,6 +1,6 @@
 //////////////////////////////////////////////////////////////////////////
 //
-//  Copyright (c) 2017, Image Engine. All rights reserved.
+//  Copyright (c) 2026, Cinesite VFX Ltd. All rights reserved.
 //
 //  Redistribution and use in source and binary forms, with or without
 //  modification, are permitted provided that the following conditions are
@@ -15,7 +15,7 @@
 //        disclaimer in the documentation and/or other materials provided with
 //        the distribution.
 //
-//      * Neither the name of Image Engine nor the names of
+//      * Neither the name of Image Engine Design nor the names of
 //        any other contributors to this software may be used to endorse or
 //        promote products derived from this software without specific prior
 //        written permission.
@@ -42,33 +42,32 @@
 #include "GafferScene/ObjectProcessor.h"
 
 #include "Gaffer/NumericPlug.h"
-
-namespace Gaffer
-{
-class StringPlug;
-}
+#include "Gaffer/StringPlug.h"
 
 namespace GafferVDB
 {
 
-class GAFFERVDB_API PointsGridToPoints : public GafferScene::ObjectProcessor
+class GAFFERVDB_API DeleteFields : public GafferScene::ObjectProcessor
 {
 
 	public :
 
-		explicit PointsGridToPoints( const std::string &name=defaultName<PointsGridToPoints>() );
-		~PointsGridToPoints() override;
+		explicit DeleteFields(const std::string &name = defaultName<DeleteFields>() );
+		~DeleteFields() override;
 
-		GAFFER_NODE_DECLARE_TYPE( GafferVDB::PointsGridToPoints, PointsGridToPointsTypeId, GafferScene::ObjectProcessor );
+		GAFFER_NODE_DECLARE_TYPE( GafferVDB::DeleteFields, DeleteFieldsTypeId, GafferScene::ObjectProcessor );
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		enum Mode
+		{
+			Delete = 0,
+			Keep = 1
+		};
 
-		Gaffer::StringPlug *namesPlug();
-		const Gaffer::StringPlug *namesPlug() const;
+		Gaffer::IntPlug *modePlug();
+		const Gaffer::IntPlug *modePlug() const;
 
-		Gaffer::BoolPlug *invertNamesPlug();
-		const Gaffer::BoolPlug *invertNamesPlug() const;
+		Gaffer::StringPlug *fieldsPlug();
+		const Gaffer::StringPlug *fieldsPlug() const;
 
 	protected :
 
@@ -76,12 +75,11 @@ class GAFFERVDB_API PointsGridToPoints : public GafferScene::ObjectProcessor
 		void hashProcessedObject( const ScenePath &path, const Gaffer::Context *context, IECore::MurmurHash &h ) const override;
 		IECore::ConstObjectPtr computeProcessedObject( const ScenePath &path, const Gaffer::Context *context, const IECore::Object *inputObject ) const override;
 
-	private :
+	private:
 
 		static size_t g_firstPlugIndex;
-
 };
 
-IE_CORE_DECLAREPTR( PointsGridToPoints )
+IE_CORE_DECLAREPTR( DeleteFields )
 
 } // namespace GafferVDB

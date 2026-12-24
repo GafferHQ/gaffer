@@ -44,7 +44,7 @@ Gaffer.Metadata.registerNode(
 
 	"description",
 	"""
-	Scatter points according the voxel values of a VDB grid.
+	Scatter points according the voxel values of a VDB field.
 	""",
 
 	plugs = {
@@ -60,11 +60,11 @@ Gaffer.Metadata.registerNode(
 
 		},
 
-		"grid" : {
+		"field" : {
 
 			"description" :
 			"""
-			Name of grid in VDBObject in which points will be scattered.
+			Name of field in VDBObject in which points will be scattered.
 			""",
 
 		},
@@ -73,7 +73,7 @@ Gaffer.Metadata.registerNode(
 
 			"description" :
 			"""
-			This density is multiplied with the value of the grid to produce a number of points per unit volume.
+			This density is multiplied with the value of the field to produce a number of points per unit volume.
 			""",
 		},
 

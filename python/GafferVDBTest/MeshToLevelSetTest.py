@@ -72,16 +72,15 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		obj = meshToLevelSet['out'].object( "sphere" )
 		self.assertTrue( isinstance( obj, IECoreVDB.VDBObject ) )
 
-		self.assertEqual( obj.gridNames(), ['surface'] )
-		grid = obj.findGrid( "surface" )
+		self.assertEqual( obj.fieldNames(), ['surface'] )
+		grid = obj.writableField( "surface" ).grid()
 
 		meshBounds = sphere['out'].bound( "sphere" )
 		vdbBounds = meshToLevelSet['out'].bound( "sphere" )
 
 		self.assertEqual( vdbBounds, meshBounds )
 		self.assertEqual( grid.gridClass, "level set" )
-		self.assertFalse( obj.unmodifiedFromFile() )
-		self.assertFalse( obj.fileName(), "" )
+		self.assertEqual( obj.fileName(), "" )
 
 	def testDecreasingVoxelSizeIncreasesLeafCount( self ) :
 		sphere = GafferScene.Sphere()
@@ -94,8 +93,8 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		meshToLevelSet["voxelSize"].setValue( 0.05 )
 		obj2 = meshToLevelSet['out'].object( "sphere" )
 
-		ls1 = obj1.findGrid( "surface" )
-		ls2 = obj2.findGrid( "surface" )
+		ls1 = obj1.writableField( "surface" ).grid()
+		ls2 = obj2.writableField( "surface" ).grid()
 
 		self.assertEqual( 56, ls1.leafCount() )
 		self.assertEqual( 158, ls2.leafCount() )
@@ -109,13 +108,13 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		meshToLevelSet["voxelSize"].setValue( 0.1 )
 		meshToLevelSet["in"].setInput( sphere["out"] )
 
-		self.assertTrue( 640 <= meshToLevelSet['out'].object( "sphere" ).findGrid( "surface" ).leafCount() <= 650 )
+		self.assertTrue( 640 <= meshToLevelSet['out'].object( "sphere" ).writableField( "surface" ).grid().leafCount() <= 650 )
 
 		meshToLevelSet["exteriorBandwidth"].setValue( 4.0 )
-		self.assertTrue( 685 <= meshToLevelSet['out'].object( "sphere" ).findGrid( "surface" ).leafCount() <= 695 )
+		self.assertTrue( 685 <= meshToLevelSet['out'].object( "sphere" ).writableField( "surface" ).grid().leafCount() <= 695 )
 
 		meshToLevelSet["interiorBandwidth"].setValue( 4.0 )
-		self.assertTrue( 715 <= meshToLevelSet['out'].object( "sphere" ).findGrid( "surface" ).leafCount() <= 725 )
+		self.assertTrue( 715 <= meshToLevelSet['out'].object( "sphere" ).writableField( "surface" ).grid().leafCount() <= 725 )
 
 	def testCanSpecifyLevelsetGridname( self ) :
 		sphere = GafferScene.Sphere()
@@ -125,11 +124,11 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		meshToLevelSet["in"].setInput( sphere["out"] )
 
 		obj1 = meshToLevelSet['out'].object( "sphere" )
-		self.assertEqual( obj1.gridNames(), ["surface"] )
+		self.assertEqual( obj1.fieldNames(), ["surface"] )
 
-		meshToLevelSet["grid"].setValue( "fooBar" )
+		meshToLevelSet["field"].setValue( "fooBar" )
 		obj2 = meshToLevelSet['out'].object( "sphere" )
-		self.assertEqual( obj2.gridNames(), ["fooBar"] )
+		self.assertEqual( obj2.fieldNames(), ["fooBar"] )
 
 	def testCancellation( self ) :
 
@@ -167,8 +166,8 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		vdb = script["meshToLevelSet"]["out"].object( "/sphere" )
 
 		self.assertEqual(
-			vdbAfterCancellation.findGrid( "surface" ).activeVoxelCount(),
-			vdb.findGrid( "surface" ).activeVoxelCount(),
+			vdbAfterCancellation.writableField( "surface" ).grid().activeVoxelCount(),
+			vdb.writableField( "surface" ).grid().activeVoxelCount(),
 		)
 
 	def testParallelGetValueComputesObjectOnce( self ) :
@@ -212,7 +211,7 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		# Query will fail and output this default value, but not without
 		# pulling on `meshToLevelSet1` first.
 		p["value"].setValue( "surface" )
-		meshToLevelSet2["grid"].setInput( query.valuePlugFromQuery( p ) )
+		meshToLevelSet2["field"].setInput( query.valuePlugFromQuery( p ) )
 
 		# The two nodes now have the same hash, despite one depending
 		# on the other. This is because `surface` is a StringPlug, which
@@ -260,8 +259,8 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 		meshToLevelSet["in"].setInput( parent["out"] )
 		self.setFilter( meshToLevelSet, '/*' )
 
-		voxelCountA = meshToLevelSet["out"].object( "/sphere" ).findGrid( "surface" ).activeVoxelCount()
-		voxelCountB = meshToLevelSet["out"].object( "/sphere2" ).findGrid( "surface" ).activeVoxelCount()
+		voxelCountA = meshToLevelSet["out"].object( "/sphere" ).writableField( "surface" ).grid().activeVoxelCount()
+		voxelCountB = meshToLevelSet["out"].object( "/sphere2" ).writableField( "surface" ).grid().activeVoxelCount()
 
 		# Maybe this could change if OpenVDB's algorithm changes, but I would expect it to be constant
 		# unless something weird changes, so might as well check the actual numbers
@@ -272,7 +271,7 @@ class MeshToLevelSetTest( GafferVDBTest.VDBTestCase ) :
 
 		# If we write both locations to the same destination, they get merged
 		self.assertEqual(
-			meshToLevelSet["out"].object( "/merged" ).findGrid( "surface" ).activeVoxelCount(),
+			meshToLevelSet["out"].object( "/merged" ).writableField( "surface" ).grid().activeVoxelCount(),
 			voxelCountA + voxelCountB
 		)
 

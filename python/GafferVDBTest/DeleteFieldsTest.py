@@ -1,6 +1,6 @@
 ##########################################################################
 #
-#  Copyright (c) 2017, Image Engine Design Inc. All rights reserved.
+#  Copyright (c) 2026, Cinesite VFX Ltd. All rights reserved.
 #
 #  Redistribution and use in source and binary forms, with or without
 #  modification, are permitted provided that the following conditions are
@@ -34,50 +34,47 @@
 #
 ##########################################################################
 
-import Gaffer
+import IECore
+
 import GafferVDB
+import GafferVDBTest
+import GafferScene
 
-Gaffer.Metadata.registerNode(
+class DeleteFieldsTest( GafferVDBTest.VDBTestCase ) :
 
-	GafferVDB.PointsGridToPoints,
+	def test( self ) :
 
-	"description",
-	"""
-	Converts a points grid in a VDB object to a points primitive.
-	""",
+		smoke = GafferScene.SceneReader()
+		smoke["fileName"].setValue( self.dataDir / "smoke.vdb" )
+		self.assertEqual( smoke["out"].object( "/vdb" ).fieldNames(), [ "density" ] )
 
-	plugs = {
+		points = GafferScene.SceneReader()
+		points["fileName"].setValue( self.dataDir / "points.vdb" )
+		self.assertEqual( points["out"].object( "/vdb" ).fieldNames(), [ "points" ] )
 
-		"grid" : {
+		group = GafferScene.Group()
+		group["in"][0].setInput( smoke["out"] )
+		group["in"][1].setInput( points["out"] )
 
-			"description" :
-			"""
-			Name of the points grid in the VDB to create a points primitive from.
-			"""
+		pathFilter = GafferScene.PathFilter()
 
-		},
+		deleteFields = GafferVDB.DeleteFields()
+		deleteFields["in"].setInput( group["out"] )
+		deleteFields["filter"].setInput( pathFilter["out"] )
 
-		"names" : {
+		self.assertScenesEqual( deleteFields["out"], deleteFields["in"] )
+		self.assertSceneHashesEqual( deleteFields["out"], deleteFields["in"] )
 
-			"description" :
-			"""
-			The names of the primitive variables to be extracted from VDB points grid.
-			Names should be separated by spaces, and Gaffer's
-			standard wildcard characters may be used.
-			"""
+		pathFilter["paths"].setValue(
+			IECore.StringVectorData( [ "/group/*" ] )
+		)
 
-		},
+		self.assertScenesEqual( deleteFields["out"], deleteFields["in"] )
 
-		"invertNames" : {
+		deleteFields["fields"].setValue( "points" )
+		self.assertEqual( deleteFields["out"].object( "/group/vdb" ).fieldNames(), [ "density" ] )
+		self.assertEqual( deleteFields["out"].object( "/group/vdb1" ).fieldNames(), [] )
 
-			"description" :
-			"""
-			When on, the primitive variables matched by names
-			are not extracted, and the non-matching primitive
-			variables are extracted instead.
-			"""
-
-		},
-
-	}
-)
+		deleteFields["mode"].setValue( deleteFields.Mode.Keep )
+		self.assertEqual( deleteFields["out"].object( "/group/vdb" ).fieldNames(), [] )
+		self.assertEqual( deleteFields["out"].object( "/group/vdb1" ).fieldNames(), [ "points" ] )

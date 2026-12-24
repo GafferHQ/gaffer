@@ -49,11 +49,11 @@ Gaffer.Metadata.registerNode(
 
 	plugs = {
 
-		"grids" : {
+		"fields" : {
 
 			"description" :
 			"""
-			The names of the level set grids to smooth in the VDB object.
+			The names of the level set fields to smooth in the VDB object.
 			Names should be separated by spaces and may contain any of
 			Gaffer's standard wildcards.
 			"""

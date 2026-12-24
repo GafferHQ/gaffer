@@ -67,8 +67,8 @@ class GAFFERVDB_API LevelSetSmooth : public GafferScene::Deformer
 			Fillet = 5
 		};
 
-		Gaffer::StringPlug *gridsPlug();
-		const Gaffer::StringPlug *gridsPlug() const;
+		Gaffer::StringPlug *fieldsPlug();
+		const Gaffer::StringPlug *fieldsPlug() const;
 
 		Gaffer::IntPlug *modePlug();
 		const Gaffer::IntPlug *modePlug() const;

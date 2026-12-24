@@ -57,8 +57,8 @@ class GAFFERVDB_API LevelSetToMesh : public GafferScene::MergeObjects
 
 		GAFFER_NODE_DECLARE_TYPE( GafferVDB::LevelSetToMesh, LevelSetToMeshTypeId, GafferScene::MergeObjects );
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *isoValuePlug();
 		const Gaffer::FloatPlug *isoValuePlug() const;

@@ -44,11 +44,11 @@ enum TypeId
 	MeshToLevelSetTypeId = 123200,
 	LevelSetToMeshTypeId = 123201,
 	LevelSetOffsetTypeId = 123202,
-	PointsGridToPointsTypeId = 123203,
+	PointsFieldToPointsTypeId = 123203,
 	SphereLevelSetTypeId = 123204,
 	PointsToLevelSetTypeId = 123205,
 	VolumeScatterTypeId = 123206,
-	DeleteGridsTypeId = 123207,
+	DeleteFieldsTypeId = 123207,
 	LevelSetSmoothTypeId = 123208,
 	LastTypeId = 123399
 };

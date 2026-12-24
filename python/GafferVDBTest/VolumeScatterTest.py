@@ -121,10 +121,10 @@ class VolumeScatterTest( GafferVDBTest.VDBTestCase ) :
 		vs["in"].setInput( reader["out"] )
 		vs["filter"].setInput( filter["out"] )
 
-		# The grid name doesn't match, so we silently return an empty object
+		# The field name doesn't match, so we silently return an empty object
 		self.assertEqual( vs['out'].object( "/vdb/scatter" ), IECore.NullObject() )
 
-		vs["grid"].setValue( "ls_sphere" )
+		vs["field"].setValue( "ls_sphere" )
 
 		with self.assertRaisesRegex( RuntimeError, "VolumeScatter does not yet support level sets" ) :
 			vs['out'].object( "/vdb/scatter" )

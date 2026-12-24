@@ -67,7 +67,7 @@ namespace
 {
 
 template<class F, typename... Args>
-void dispatchForVdbType( const openvdb::GridBase *grid, F &&functor, Args&&... args )
+void dispatchForVdbType( const std::string &fieldName, const openvdb::GridBase *grid, F &&functor, Args&&... args )
 {
 	const std::string &type = grid->type();
 
@@ -82,7 +82,7 @@ void dispatchForVdbType( const openvdb::GridBase *grid, F &&functor, Args&&... a
 	}
 	else
 	{
-		throw IECore::Exception( fmt::format( "Incompatible Grid found name: '{}' type: '{}' ", grid->getName(), grid->type() ) );
+		throw IECore::Exception( fmt::format( "Incompatible Field found name: '{}' type: '{}' ", fieldName, grid->type() ) );
 	}
 }
 
@@ -204,11 +204,12 @@ openvdb::GridBase::ConstPtr mergeGrids(
 	return resultGrid;
 }
 
-IECoreScene::MeshPrimitivePtr volumeToMesh( openvdb::GridBase::ConstPtr grid, double isoValue, double adaptivity )
+IECoreScene::MeshPrimitivePtr volumeToMesh( const std::string &fieldName, openvdb::GridBase::ConstPtr grid, double isoValue, double adaptivity )
 {
 	openvdb::tools::VolumeToMesh mesher( isoValue, adaptivity );
 
 	dispatchForVdbType(
+		fieldName,
 		grid.get(),
 		[ &mesher ]( const auto *typedGrid )
 		{
@@ -287,7 +288,7 @@ LevelSetToMesh::LevelSetToMesh( const std::string &name )
 {
 	storeIndexOfNextChild( g_firstPlugIndex );
 
-	addChild( new StringPlug( "grid", Plug::In, "surface" ) );
+	addChild( new StringPlug( "field", Plug::In, "surface" ) );
 	addChild( new FloatPlug( "isoValue", Plug::In, 0.0f ) );
 	addChild( new FloatPlug( "adaptivity", Plug::In, 0.0f, 0.0f, 1.0f ) );
 }
@@ -296,12 +297,12 @@ LevelSetToMesh::~LevelSetToMesh()
 {
 }
 
-Gaffer::StringPlug *LevelSetToMesh::gridPlug()
+Gaffer::StringPlug *LevelSetToMesh::fieldPlug()
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
 
-const Gaffer::StringPlug *LevelSetToMesh::gridPlug() const
+const Gaffer::StringPlug *LevelSetToMesh::fieldPlug() const
 {
 	return getChild<StringPlug>( g_firstPlugIndex );
 }
@@ -332,7 +333,7 @@ bool LevelSetToMesh::affectsMergedObject( const Gaffer::Plug *input ) const
 		MergeObjects::affectsMergedObject( input ) ||
 		input == isoValuePlug() ||
 		input == adaptivityPlug() ||
-		input == gridPlug()
+		input == fieldPlug()
 	;
 }
 
@@ -340,14 +341,14 @@ void LevelSetToMesh::hashMergedObject( const ScenePath &path, const Gaffer::Cont
 {
 	MergeObjects::hashMergedObject( path, context, h );
 
-	gridPlug()->hash( h );
+	fieldPlug()->hash( h );
 	isoValuePlug()->hash( h );
 	adaptivityPlug()->hash( h );
 }
 
 IECore::ConstObjectPtr LevelSetToMesh::computeMergedObject( const std::vector< std::pair< IECore::ConstObjectPtr, Imath::M44f > > &sources, const Gaffer::Context *context ) const
 {
-	std::string gridName = gridPlug()->getValue();
+	std::string fieldName = fieldPlug()->getValue();
 
 	float smallestVoxel = 0;
 
@@ -374,8 +375,13 @@ IECore::ConstObjectPtr LevelSetToMesh::computeMergedObject( const std::vector< s
 			continue;
 		}
 
-		openvdb::GridBase::ConstPtr grid = v->findGrid( gridPlug()->getValue() );
+		VDBObject::ConstFieldPtr field = v->readableField( fieldPlug()->getValue() );
+		if( !field )
+		{
+			continue;
+		}
 
+		openvdb::GridBase::ConstPtr grid = field->grid();
 		if (!grid)
 		{
 			continue;
@@ -412,6 +418,7 @@ IECore::ConstObjectPtr LevelSetToMesh::computeMergedObject( const std::vector< s
 
 	openvdb::GridBase::ConstPtr resultGrid;
 	dispatchForVdbType(
+		fieldName,
 		grids[0].first.get(),
 		[ &grids, &mostPreciseIndexing, &context, &resultGrid ]( const auto *typedGrid )
 		{
@@ -420,5 +427,5 @@ IECore::ConstObjectPtr LevelSetToMesh::computeMergedObject( const std::vector< s
 		}
 	);
 
-	return volumeToMesh( resultGrid, isoValuePlug()->getValue(), adaptivityPlug()->getValue() );
+	return volumeToMesh( fieldName, resultGrid, isoValuePlug()->getValue(), adaptivityPlug()->getValue() );
 }

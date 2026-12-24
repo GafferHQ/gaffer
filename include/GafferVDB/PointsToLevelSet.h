@@ -76,8 +76,8 @@ class GAFFERVDB_API PointsToLevelSet : public GafferScene::ObjectProcessor
 		Gaffer::FloatPlug *velocityScalePlug();
 		const Gaffer::FloatPlug *velocityScalePlug() const;
 
-		Gaffer::StringPlug *gridPlug();
-		const Gaffer::StringPlug *gridPlug() const;
+		Gaffer::StringPlug *fieldPlug();
+		const Gaffer::StringPlug *fieldPlug() const;
 
 		Gaffer::FloatPlug *voxelSizePlug();
 		const Gaffer::FloatPlug *voxelSizePlug() const;
