@@ -67,7 +67,8 @@ class PlugVisibilityGadget : public PlugAdder
 		{
 			plugsParent->childAddedSignal().connect( boost::bind( &PlugVisibilityGadget::childAdded, this ) );
 			plugsParent->childRemovedSignal().connect( boost::bind( &PlugVisibilityGadget::childRemoved, this ) );
-			Metadata::plugValueChangedSignal( plugsParent->ancestor<Node>() ).connect(
+			Node *node = IECore::runTimeCast<Node>( plugsParent.get() );
+			Metadata::plugValueChangedSignal( node ? node : plugsParent->ancestor<Node>() ).connect(
 				boost::bind( &PlugVisibilityGadget::plugMetadataChanged, this, ::_1, ::_2 )
 			);
 
