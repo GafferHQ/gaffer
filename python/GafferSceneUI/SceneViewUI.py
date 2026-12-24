@@ -298,7 +298,7 @@ Gaffer.Metadata.registerNode(
 
 			"description" :
 			"""
-			Specifies the camera to look through when lookThrough.enabled is on. The default value
+			Specifies the camera to look through when lookThroughEnabled is on. The default value
 			means that the current render camera will be used - the paths to other cameras may be specified
 			to choose another camera."
 			""",
