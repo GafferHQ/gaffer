@@ -53,6 +53,7 @@ Fixes
   - Fixed refusal to edit optional parameters on lights, such as the renderer-specific parameters on USD lights.
   - Fixed bug that misattributed shader parameter edits to ShaderTweaks nodes when the `shader` plug didn't match the inspected attribute.
 - LightTool : Fixed messaging for parameters which were not editable, for example because they originated in a SceneReader.
+- Viewer : Fixed error when double-clicking an inspector value that is not editable for more than one reason.
 - PlugLayout : Fixed failure to update custom widgets when `activator` or `visibilityActivator` metadata registrations changed.
 - Serialisation : Fixed `modulePath()` results when passing a type rather than an instance.
 - Style : Fixed Python binding of `setDefaultStyle()`, which previously called `getDefaultStyle()`.
