@@ -85,7 +85,8 @@ class BleedFill( GafferImage.ImageProcessor ) :
 		self["__expandSwitch"]["index"].setInput( self["expandDataWindow"] )
 
 		# First blur via repeated downsampling
-		self["__blurLoop"] = GafferImage.ImageLoop()
+		self["__blurLoop"] = Gaffer.Loop()
+		self["__blurLoop"].setup( self["__expandSwitch"]["out"] )
 		self["__blurLoop"]["iterations"].setInput( self["__blurIterations"] )
 		self["__blurLoop"]["in"].setInput( self["__expandSwitch"]["out"] )
 
@@ -117,7 +118,8 @@ class BleedFill( GafferImage.ImageProcessor ) :
 		self["__blurLoop"]["next"].setInput( self["__grade"]["out"] )
 
 
-		self["__reverseLoopContext"] = GafferImage.ImageContextVariables()
+		self["__reverseLoopContext"] = Gaffer.ContextVariables()
+		self["__reverseLoopContext"].setup( self["__blurLoop"]["previous"] )
 		self["__reverseLoopContext"]["in"].setInput( self["__blurLoop"]["previous"] )
 		self["__reverseLoopContext"]["variables"].addChild( Gaffer.NameValuePlug( "loop:index", IECore.IntData( 0 ), "loopIndex" ) )
 
@@ -130,7 +132,8 @@ class BleedFill( GafferImage.ImageProcessor ) :
 
 		# Loop through image resolution levels combining the most downsampled image with less downsampled versions,
 		# one level at a time
-		self["__combineLoop"] = GafferImage.ImageLoop()
+		self["__combineLoop"] = Gaffer.Loop()
+		self["__combineLoop"].setup( self["__reverseLoopContext"]["out"] )
 
 		self["__combineLoopExpression"] = Gaffer.Expression()
 		self["__combineLoopExpression"].setExpression(

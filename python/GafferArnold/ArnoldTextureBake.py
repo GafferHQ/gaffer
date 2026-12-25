@@ -446,7 +446,7 @@ class ArnoldTextureBake( GafferDispatch.TaskNode ) :
 		), "python" )
 
 		# Find the max size of any input file
-		self["__SizeLoop"] = Gaffer.LoopComputeNode()
+		self["__SizeLoop"] = Gaffer.Loop()
 		self["__SizeLoop"].setup( Gaffer.IntPlug() )
 
 		# Calling .width() on the ImageReader, and combining it with the previous max size from
@@ -469,7 +469,7 @@ class ArnoldTextureBake( GafferDispatch.TaskNode ) :
 		)
 
 		# Loop over all input files for this output file, and merge them all together
-		self["__ImageLoop"] = Gaffer.LoopComputeNode()
+		self["__ImageLoop"] = Gaffer.Loop()
 		self["__ImageLoop"].setup( GafferImage.ImagePlug() )
 
 		self["__NumInputsForCurOutputExpression"] = Gaffer.Expression()
