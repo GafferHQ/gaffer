@@ -563,7 +563,11 @@ const Set *ScriptNode::focusSet() const
 
 void ScriptNode::pushUndoState( UndoScope::State state, const std::string &mergeGroup )
 {
-	if( m_undoStateStack.size() == 0 )
+	// If we're in the middle of an undo or redo, then the scope was opened by
+	// a slot reacting to it. We must not change the current stage, and must not
+	// accumulate actions, because adding them to `m_undoList` would invalidate
+	// the item currently being undone or redone.
+	if( m_undoStateStack.size() == 0 && m_currentActionStage == Action::Invalid )
 	{
 		assert( m_actionAccumulator==0 );
 		m_actionAccumulator = new CompoundAction( this, mergeGroup );
@@ -593,7 +597,7 @@ void ScriptNode::popUndoState()
 	m_undoStateStack.pop();
 
 	bool haveUnsavedChanges = false;
-	if( m_undoStateStack.size()==0 )
+	if( m_undoStateStack.size()==0 && m_actionAccumulator )
 	{
 		if( m_actionAccumulator->numActions() )
 		{

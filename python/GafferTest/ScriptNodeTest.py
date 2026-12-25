@@ -1091,6 +1091,110 @@ class ScriptNodeTest( GafferTest.TestCase ) :
 
 		self.assertEqual( s.currentActionStage(), Gaffer.Action.Stage.Invalid )
 
+	def testUndoScopeDuringUndoAndRedo( self ) :
+
+		for state in [ Gaffer.UndoScope.State.Enabled, Gaffer.UndoScope.State.Disabled ] :
+
+			with self.subTest( state = state ) :
+
+				s = Gaffer.ScriptNode()
+				s["n"] = GafferTest.AddNode()
+				s["other"] = GafferTest.AddNode()
+
+				with Gaffer.UndoScope( s ) :
+					s["n"]["op1"].setValue( 1 )
+
+				with Gaffer.UndoScope( s ) :
+					s["n"]["op1"].setValue( 2 )
+
+				# Make a slot that makes edits in an UndoScope of its own.
+
+				actionStages = []
+				def f( plug ) :
+
+					actionStages.append( s.currentActionStage() )
+					with Gaffer.UndoScope( s, state ) :
+						actionStages.append( s.currentActionStage() )
+						with Gaffer.UndoScope( s ) :
+							s["other"]["op1"].setValue( s["other"]["op1"].getValue() + 1 )
+							actionStages.append( s.currentActionStage() )
+						actionStages.append( s.currentActionStage() )
+					actionStages.append( s.currentActionStage() )
+
+				s["n"].plugSetSignal().connect( f )
+
+				# The scopes shouldn't affect the current stage, and the edits
+				# should be made without modifying the undo list.
+
+				undoAddedSlot = GafferTest.CapturingSlot( s.undoAddedSignal() )
+
+				for i, ( method, stage, value, undoAvailable, redoAvailable ) in enumerate( [
+					( s.undo, Gaffer.Action.Stage.Undo, 1, True, True ),
+					( s.undo, Gaffer.Action.Stage.Undo, 0, False, True ),
+					( s.redo, Gaffer.Action.Stage.Redo, 1, True, True ),
+					( s.redo, Gaffer.Action.Stage.Redo, 2, True, False ),
+				] ) :
+
+					del actionStages[:]
+					method()
+
+					self.assertEqual( actionStages, [ stage ] * 5 )
+					self.assertEqual( s.currentActionStage(), Gaffer.Action.Stage.Invalid )
+					self.assertEqual( s["n"]["op1"].getValue(), value )
+					self.assertEqual( s["other"]["op1"].getValue(), i + 1 )
+					self.assertEqual( s.undoAvailable(), undoAvailable )
+					self.assertEqual( s.redoAvailable(), redoAvailable )
+
+				self.assertEqual( len( undoAddedSlot ), 0 )
+
+				# And regular scopes should work as normal afterwards.
+
+				s["n"].plugSetSignal().disconnectAllSlots()
+
+				with Gaffer.UndoScope( s ) :
+					self.assertEqual( s.currentActionStage(), Gaffer.Action.Stage.Do )
+					s["n"]["op1"].setValue( 3 )
+
+				self.assertEqual( len( undoAddedSlot ), 1 )
+				s.undo()
+				self.assertEqual( s["n"]["op1"].getValue(), 2 )
+
+	def testUndoScopeDuringArrayPlugUndo( self ) :
+
+		s = Gaffer.ScriptNode()
+		s["a"] = GafferTest.AddNode()
+
+		s["n"] = Gaffer.Node()
+		s["n"]["value"] = Gaffer.IntPlug()
+		s["n"]["in"] = Gaffer.ArrayPlug( elementPrototype = Gaffer.IntPlug( "in0" ), minSize = 1, maxSize = 4 )
+
+		def f( plug ) :
+
+			with Gaffer.UndoScope( s, Gaffer.UndoScope.State.Disabled ) :
+				pass
+
+		s["n"].plugSetSignal().connect( f )
+
+		with Gaffer.UndoScope( s ) :
+			s["n"]["in"][0].setInput( s["a"]["sum"] )
+			s["n"]["value"].setValue( 1 )
+
+		def assertPostconditions() :
+
+			self.assertEqual( s["n"]["in"].keys(), [ "in0", "in1" ] )
+			self.assertTrue( s["n"]["in"][0].getInput().isSame( s["a"]["sum"] ) )
+			self.assertEqual( s["n"]["value"].getValue(), 1 )
+
+		assertPostconditions()
+
+		s.undo()
+		self.assertEqual( s["n"]["in"].keys(), [ "in0" ] )
+		self.assertIsNone( s["n"]["in"][0].getInput() )
+		self.assertEqual( s["n"]["value"].getValue(), 0 )
+
+		s.redo()
+		assertPostconditions()
+
 	def testUndoListDoesntCreateReferenceCycles( self ) :
 
 		s = Gaffer.ScriptNode()
