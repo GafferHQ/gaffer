@@ -511,6 +511,49 @@ class SpreadsheetTest( GafferTest.TestCase ) :
 			self.assertEqual( row["cells"][0]["value"].maxValue(), p.maxValue() )
 			self.assertEqual( row["cells"][0]["value"].getValue(), p.getValue() )
 
+	def testRemoveColumnConnectedToCompoundNumericPlug( self ) :
+
+		s = Gaffer.ScriptNode()
+
+		s["n"] = Gaffer.Node()
+		s["n"]["user"]["v"] = Gaffer.V2fPlug( flags = Gaffer.Plug.Flags.Default | Gaffer.Plug.Flags.Dynamic )
+
+		s["s"] = Gaffer.Spreadsheet()
+		for name in "xy" :
+			columnIndex = s["s"]["rows"].addColumn( s["n"]["user"]["v"][name], name )
+			s["n"]["user"]["v"][name].setInput( s["s"]["out"][columnIndex] )
+
+		def assertPreconditions() :
+
+			self.assertEqual( s["s"]["out"].keys(), [ "x", "y" ] )
+			self.assertEqual( s["n"]["user"]["v"].keys(), [ "x", "y" ] )
+			self.assertTrue( s["n"]["user"]["v"]["x"].getInput().isSame( s["s"]["out"]["x"] ) )
+			self.assertTrue( s["n"]["user"]["v"]["y"].getInput().isSame( s["s"]["out"]["y"] ) )
+
+		def assertPostconditions( script ) :
+
+			self.assertEqual( script["s"]["out"].keys(), [ "x" ] )
+			self.assertEqual( script["n"]["user"]["v"].keys(), [ "x", "y" ] )
+			self.assertTrue( script["n"]["user"]["v"]["x"].getInput().isSame( script["s"]["out"]["x"] ) )
+			self.assertIsNone( script["n"]["user"]["v"]["y"].getInput() )
+
+		assertPreconditions()
+
+		with Gaffer.UndoScope( s ) :
+			s["s"]["rows"].removeColumn( 1 )
+
+		assertPostconditions( s )
+
+		s.undo()
+		assertPreconditions()
+
+		s.redo()
+		assertPostconditions( s )
+
+		s2 = Gaffer.ScriptNode()
+		s2.execute( s.serialise() )
+		assertPostconditions( s2 )
+
 	def testRemoveRow( self ) :
 
 		s = Gaffer.Spreadsheet()

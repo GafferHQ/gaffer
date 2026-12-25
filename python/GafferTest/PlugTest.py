@@ -630,6 +630,69 @@ class PlugTest( GafferTest.TestCase ) :
 
 		assertPostconditions()
 
+	def testChildRemovalDoesntPropagateToFixedChildren( self ) :
+
+		# Plugs which have a fixed set of children should be disconnected
+		# when an input child is removed, rather than have their own child
+		# removed.
+
+		for plug in [
+			Gaffer.V2iPlug(),
+			Gaffer.V3fPlug(),
+			Gaffer.Color4fPlug(),
+			Gaffer.Box2iPlug(),
+			Gaffer.TransformPlug(),
+			Gaffer.Transform2DPlug(),
+			Gaffer.NameValuePlug( "test", 10, True ),
+			Gaffer.TweakPlug( "test", 10 ),
+			Gaffer.OptionalValuePlug( "test", Gaffer.IntPlug() ),
+		] :
+
+			with self.subTest( plugType = type( plug ) ) :
+
+				s = Gaffer.ScriptNode()
+
+				s["n1"] = Gaffer.Node()
+				s["n1"]["c"] = Gaffer.ValuePlug()
+
+				s["n2"] = Gaffer.Node()
+				s["n2"]["c"] = plug
+
+				for child in plug :
+					s["n1"]["c"].addChild( child.createCounterpart( child.getName(), Gaffer.Plug.Direction.In ) )
+					child.setInput( s["n1"]["c"][child.getName()] )
+
+				childNames = plug.keys()
+
+				def assertPreconditions() :
+
+					self.assertEqual( s["n1"]["c"].keys(), childNames )
+					self.assertEqual( plug.keys(), childNames )
+					for name in childNames :
+						self.assertTrue( plug[name].getInput().isSame( s["n1"]["c"][name] ) )
+
+				def assertPostconditions() :
+
+					self.assertEqual( s["n1"]["c"].keys(), childNames[:-1] )
+					self.assertEqual( plug.keys(), childNames )
+					self.assertIsNone( plug.getInput() )
+					self.assertIsNone( plug[childNames[-1]].getInput() )
+					for name in childNames[:-1] :
+						self.assertTrue( plug[name].getInput().isSame( s["n1"]["c"][name] ) )
+
+				assertPreconditions()
+
+				with Gaffer.UndoScope( s ) :
+					del s["n1"]["c"][childNames[-1]]
+
+				assertPostconditions()
+
+				s.undo()
+				assertPreconditions()
+
+				s.redo()
+				assertPostconditions()
+
 	def testMixedInputsAndOutputsAsChildren( self ) :
 
 		p = Gaffer.Plug( flags = Gaffer.Plug.Flags.Default & ~Gaffer.Plug.Flags.AcceptsInputs )
