@@ -598,14 +598,17 @@ void Plug::parentChanging( Gaffer::GraphComponent *newParent )
 		setInput( nullptr );
 		// Deal with outputs whose parent is an output of our parent.
 		// For these we actually remove the destination plug itself,
-		// so that the parent plugs may remain connected.
+		// so that the parent plugs may remain connected. We don't do
+		// this for parents with a fixed set of children (such as
+		// CompoundNumericPlug), because removal would leave them in an
+		// invalid state. Those are disconnected by `removeOutputs()` below.
 		if( Plug *oldParent = parent<Plug>() )
 		{
 			for( OutputContainer::iterator it = m_outputs.begin(); it!=m_outputs.end();  )
 			{
 				Plug *output = *it++;
 				Plug *outputParent = output->parent<Plug>();
-				if( outputParent && outputParent->getInput() == oldParent )
+				if( outputParent && outputParent->getInput() == oldParent && outputParent->acceptsChild( output ) )
 				{
 					// We're removing the child precisely so that the parent connection
 					// remains valid, so we can block its updateInputFromChildInputs() call.

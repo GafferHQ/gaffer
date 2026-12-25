@@ -1,6 +1,10 @@
 1.7.x.x (relative to 1.7.9.0)
 =======
 
+Fixes
+-----
+
+- Spreadsheet, Plug : Fixed bug that removed components from compound plugs such as `Plane.dimensions` when a spreadsheet column connected to them was deleted. This could prevent the script from being reloaded (#3636).
 
 
 1.7.9.0 (relative to 1.7.8.1)
