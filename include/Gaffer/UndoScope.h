@@ -71,6 +71,9 @@ class GAFFER_API UndoScope : DirtyPropagationScope
 		/// can be used by UI elements to compress a series of individual
 		/// editing events such as an interactively updated drag into
 		/// a single item on the undo stack.
+		///
+		/// Scopes created while an undo or redo is in progress have no effect
+		/// on the undo stack, regardless of the specified state.
 		explicit UndoScope( ScriptNodePtr script, State state=Enabled, const std::string &mergeGroup=std::string() );
 		~UndoScope();
 

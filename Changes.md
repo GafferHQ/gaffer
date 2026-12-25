@@ -1,6 +1,10 @@
 1.7.x.x (relative to 1.7.9.0)
 =======
 
+Fixes
+-----
+
+- ScriptNode : Fixed bugs caused by creating an UndoScope from a slot called during undo or redo (#7331). This reset `currentActionStage()`, could cause `undo()` to throw, and could corrupt the undo list.
 
 
 1.7.9.0 (relative to 1.7.8.1)
