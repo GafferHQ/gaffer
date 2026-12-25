@@ -3,10 +3,10 @@ import GafferScene
 import IECore
 import imath
 
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:milestoneVersion", 0, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:majorVersion", 50, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:minorVersion", 0, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:patchVersion", 0, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:milestoneVersion", 0, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:majorVersion", 50, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:minorVersion", 0, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:patchVersion", 0, persistent=False )
 
 __children = {}
 

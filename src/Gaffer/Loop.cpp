@@ -285,8 +285,7 @@ bool Loop::setupPlugs()
 	// use a non-zero value to indicate that all plugs are now available.
 	m_firstPlugIndex = firstPlugIndex;
 
-	// The in/out plugs might be dynamic in the case of
-	// LoopComputeNode, but because we create the next/previous
+	// The in/out plugs might be dynamic, but because we create the next/previous
 	// plugs ourselves in response, they don't need to be dynamic.
 	nextPlug()->setFlags( Plug::Dynamic, false );
 	previousPlug()->setFlags( Plug::Dynamic, false );

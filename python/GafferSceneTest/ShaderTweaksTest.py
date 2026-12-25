@@ -170,49 +170,6 @@ class ShaderTweaksTest( GafferSceneTest.SceneTestCase ) :
 			for n in s["t"]["tweaks"][i].keys() :
 				self.assertEqual( ss["t"]["tweaks"][i][n].getValue(), s["t"]["tweaks"][i][n].getValue() )
 
-	def testLoadFromVersion0_52( self ) :
-
-		s = Gaffer.ScriptNode()
-		s["fileName"].setValue( pathlib.Path( __file__ ).parent / "scripts" / "lightTweaks-0.52.3.1.gfr" )
-		s.load()
-
-		self.assertIsInstance( s["LightTweaks1"], GafferScene.ShaderTweaks )
-		self.assertIsInstance( s["LightTweaks2"], GafferScene.ShaderTweaks )
-
-		self.assertEqual( s["LightTweaks1"]["shader"].getValue(), "light *:light" )
-		self.assertEqual( s["LightTweaks2"]["shader"].getValue(), "light" )
-
-		self.assertEqual(
-			s["TestLight"]["out"].attributes( "/light" )["light"].outputShader().parameters["intensity"].value,
-			imath.Color3f( 1, 1, 1 )
-		)
-
-		self.assertEqual(
-			s["LightTweaks1"]["out"].attributes( "/light" )["light"].outputShader().parameters["intensity"].value,
-			imath.Color3f( 1, 0, 0 )
-		)
-
-		self.assertEqual(
-			s["LightTweaks2"]["out"].attributes( "/light" )["light"].outputShader().parameters["intensity"].value,
-			imath.Color3f( 0.5, 0, 0 )
-		)
-
-	def testLoadAndResaveFromVersion0_52( self ) :
-
-		s = Gaffer.ScriptNode()
-		s["fileName"].setValue( pathlib.Path( __file__ ).parent / "scripts" / "lightTweaks-0.52.3.1.gfr" )
-		s.load()
-
-		ss = s.serialise()
-		self.assertNotIn( "GafferScene.LightTweaks", ss )
-		self.assertEqual( ss.count( "GafferScene.ShaderTweaks" ), 2 )
-
-		s2 = Gaffer.ScriptNode()
-		s2.execute( ss )
-
-		self.assertSceneHashesEqual( s["LightTweaks2"]["out"], s2["LightTweaks2"]["out"] )
-		self.assertScenesEqual( s["LightTweaks2"]["out"], s2["LightTweaks2"]["out"] )
-
 	def testConnect( self ) :
 
 		plane = GafferScene.Plane()

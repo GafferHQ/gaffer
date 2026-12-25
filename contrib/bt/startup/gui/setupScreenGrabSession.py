@@ -63,7 +63,7 @@ def __exportScreenGrabSession( menu ):
 				expandedPaths = script.context()["ui:scene:expandedPaths"].value.paths()
 
 				# write commands to set the scene expansion state
-				fh.write( 'script.context()["ui:scene:expandedPaths"] = GafferScene.PathMatcherData( GafferScene.PathMatcher( %s ) )\n' % ( repr(expandedPaths) ))
+				fh.write( 'script.context()["ui:scene:expandedPaths"] = IECore.PathMatcherData( IECore.PathMatcher( %s ) )\n' % ( repr(expandedPaths) ))
 
 
 			# get the current scene selection state

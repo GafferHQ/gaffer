@@ -45,11 +45,6 @@ import GafferSceneTest
 
 class FilterSwitchTest( GafferSceneTest.SceneTestCase ) :
 
-	def testConstruct( self ) :
-
-		f = GafferScene.FilterSwitch()
-		self.assertEqual( f.getName(), "FilterSwitch" )
-
 	def testSwitch( self ) :
 
 		# Build a scene with a sphere, a plane, and

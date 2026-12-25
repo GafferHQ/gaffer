@@ -1,6 +1,8 @@
 import Gaffer
 
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:milestoneVersion", 0, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:majorVersion", 14, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:minorVersion", 0, persistent=False )
-Gaffer.Metadata.registerNodeValue( parent, "serialiser:patchVersion", 0, persistent=False )
+# The oldest files we currently support are from 0.53.0.0
+
+Gaffer.Metadata.registerValue( parent, "serialiser:milestoneVersion", 0, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:majorVersion", 53, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:minorVersion", 0, persistent=False )
+Gaffer.Metadata.registerValue( parent, "serialiser:patchVersion", 0, persistent=False )

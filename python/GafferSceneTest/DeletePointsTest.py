@@ -86,9 +86,9 @@ class DeletePointsTest( GafferSceneTest.SceneTestCase ) :
 		self.assertEqual( pointsDeletedObject["P"].data, IECore.V3fVectorData(
 			[
 				imath.V3f( 0, 0, 0 ),
-				#IECore.V3f( 0, 1, 0 ),
+				#imath.V3f( 0, 1, 0 ),
 				imath.V3f( 1, 1, 0 )
-				#IECore.V3f( 1, 0, 0 )
+				#imath.V3f( 1, 0, 0 )
 			], IECore.GeometricData.Interpretation.Point ) )
 
 		self.assertEqual( pointsDeletedObject["q"].data, IECore.FloatVectorData(

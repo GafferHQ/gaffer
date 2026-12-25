@@ -249,7 +249,7 @@ class MeshTangentsTest( GafferSceneTest.SceneTestCase ) :
 		for v in uTangent.data :
 			self.assertEqualWithAbsError( v, imath.V3f( 0, 1, 0 ), 0.000001 )
 
-		# really I'd expect the naive answer to the vTangent to be IECore.V3f( 1, 0, 0 )
+		# really I'd expect the naive answer to the vTangent to be imath.V3f( 1, 0, 0 )
 		# but the code forces the triple of n, uT, vT to flip the direction of vT if we don't have a correctly handed set of basis vectors
 		for v in vTangent.data :
 			self.assertEqualWithAbsError( v, imath.V3f( -1, 0, 0 ), 0.000001 )

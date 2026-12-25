@@ -1210,7 +1210,7 @@ class ScriptNodeTest( GafferTest.TestCase ) :
 		s.load()
 
 		self.assertEqual( Gaffer.Metadata.value( s, "serialiser:milestoneVersion" ), 0 )
-		self.assertEqual( Gaffer.Metadata.value( s, "serialiser:majorVersion" ), 14 )
+		self.assertEqual( Gaffer.Metadata.value( s, "serialiser:majorVersion" ), 53 )
 		self.assertEqual( Gaffer.Metadata.value( s, "serialiser:minorVersion" ), 0 )
 		self.assertEqual( Gaffer.Metadata.value( s, "serialiser:patchVersion" ), 0 )
 

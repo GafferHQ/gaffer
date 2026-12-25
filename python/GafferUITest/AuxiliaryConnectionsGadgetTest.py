@@ -226,11 +226,11 @@ class AuxiliaryConnectionsGadgetTest( GafferUITest.TestCase ) :
 
 		script["n1"] = Gaffer.Node()
 		script["n1"]["o"] = Gaffer.Plug( direction = Gaffer.Plug.Direction.Out )
-		Gaffer.Metadata.registerPlugValue( script["n1"]["o"], "nodule:type", "" )
+		Gaffer.Metadata.registerValue( script["n1"]["o"], "nodule:type", "" )
 
 		script["n2"] = Gaffer.Node()
 		script["n2"]["i"] = Gaffer.Plug()
-		Gaffer.Metadata.registerPlugValue( script["n2"]["i"], "nodule:type", "" )
+		Gaffer.Metadata.registerValue( script["n2"]["i"], "nodule:type", "" )
 
 		script["n2"]["i"].setInput( script["n1"]["o"] )
 

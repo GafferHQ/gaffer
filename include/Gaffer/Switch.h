@@ -131,8 +131,4 @@ class GAFFER_API Switch : public ComputeNode
 
 IE_CORE_DECLAREPTR( Switch );
 
-using SwitchComputeNode = Switch;
-using SwitchComputeNodePtr = SwitchPtr;
-using ConstSwitchComputeNodePtr = ConstSwitchPtr;
-
 } // namespace Gaffer

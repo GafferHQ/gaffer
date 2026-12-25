@@ -7,7 +7,7 @@ import Gaffer
 import GafferUI
 
 mainWindow = GafferUI.ScriptWindow.acquire( script )
-pythonEditor = mainWindow.getLayout().editors( GafferUI.ScriptEditor )[0]
+pythonEditor = mainWindow.getLayout().editors( GafferUI.PythonEditor )[0]
 
 # Interface: Python Editor with output
 pythonEditor.reveal()
