@@ -427,7 +427,7 @@ class _InspectorWidget( GafferUI.Widget ) :
 
 		strings = { s for s in strings if s }
 		if len( strings ) > 1 :
-			return "\n".join( [ "- {}".format( w ) for s in strings ] )
+			return "\n".join( [ "- {}".format( s ) for s in strings ] )
 		elif len( strings ) == 1 :
 			return next( iter( strings ) )
 		else :
