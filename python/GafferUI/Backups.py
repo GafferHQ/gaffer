@@ -141,7 +141,6 @@ class Backups( object ) :
 			r'#.*$',
 			# Version metadata.
 			r'Gaffer\.Metadata\.registerValue\( parent, "serialiser:.*Version", .* \)$',
-			r'Gaffer\.Metadata\.registerNodeValue\( parent, "serialiser:.*Version", .* \)$',
 			# Pesky catalogue port number, which is different each time we run.
 			r'parent\["variables"\]\["imageCataloguePort"\]\["value"\]\.setValue\( [0-9]* \)$',
 		]
