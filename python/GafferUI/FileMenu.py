@@ -36,6 +36,7 @@
 ##########################################################################
 
 import os
+import datetime
 import functools
 import imath
 
@@ -100,7 +101,7 @@ def __addScript( application, fileName, dialogueParentWindow = None, asNew = Fal
 
 	recoveryFileName = None
 	backups = GafferUI.Backups.acquire( application, createIfNecessary = False )
-	if backups is not None :
+	if backups is not None and backups.settings()["promptOnOpen"].getValue() :
 		recoveryFileName = backups.recoveryFile( fileName )
 		if recoveryFileName :
 			dialogue = GafferUI.ConfirmationDialogue(
@@ -299,6 +300,65 @@ def revertToSaved( menu ) :
 		parentWindow = scriptWindow
 	) :
 		scriptWindow.scriptNode().load( continueOnError = True )
+
+## A function suitable as the submenu callable for a File/Revert To Backup menu item. It must be invoked
+# from a menu which has a ScriptWindow in its ancestry, and requires Backups to have been acquired for
+# the application.
+def revertToBackup( menu ) :
+
+	scriptWindow = menu.ancestor( GafferUI.ScriptWindow )
+	script = scriptWindow.scriptNode()
+
+	backups = GafferUI.Backups.acquire( script.ancestor( Gaffer.ApplicationRoot ), createIfNecessary = False )
+	backupFiles = backups.backups( script )
+
+	result = IECore.MenuDefinition()
+	for index, backupFile in enumerate( reversed( backupFiles ) ) :
+		modified = datetime.datetime.fromtimestamp( backupFile.stat().st_mtime )
+		result.append(
+			"/" + str( index ),
+			{
+				"label" : modified.strftime( "%Y-%m-%d %H:%M" ),
+				"command" : functools.partial( __revertToBackup, backupFile ),
+				"description" : str( backupFile ),
+			}
+		)
+
+	if not backupFiles :
+		result.append( "/None Available", { "active" : False } )
+
+	return result
+
+def __revertToBackup( backupFile, menu ) :
+
+	scriptWindow = menu.ancestor( GafferUI.ScriptWindow )
+	script = scriptWindow.scriptNode()
+
+	if script["unsavedChanges"].getValue() :
+		dialogue = GafferUI.ConfirmationDialogue(
+			title = "Discard Unsaved Changes?",
+			message = "There are unsaved changes which will be lost. "
+				"Discard them and revert to the backup?",
+			confirmLabel = "Revert",
+			cancelLabel = "Cancel",
+		)
+		if not dialogue.waitForConfirmation( parentWindow = scriptWindow ) :
+			return
+
+	# Load the backup, but keep the original filename so the user can
+	# resave and continue as before.
+	fileName = script["fileName"].getValue()
+	with GafferUI.ErrorDialogue.ErrorHandler(
+		title = "Errors Occurred During Loading",
+		closeLabel = "Oy vey",
+		parentWindow = scriptWindow
+	) :
+		try :
+			script["fileName"].setValue( backupFile )
+			script.load( continueOnError = True )
+		finally :
+			script["fileName"].setValue( fileName )
+			script["unsavedChanges"].setValue( True )
 
 def __revertToSavedAvailable( menu ) :
 
