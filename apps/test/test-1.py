@@ -147,6 +147,18 @@ class test( Gaffer.Application ) :
 
 	def _run( self, args ) :
 
+		# Make sure OFX plugins are available for any test that uses
+		# `OFXImageNode`. No startup files are run for the test
+		# application, so they must be found here.
+		try :
+			import GafferOFX
+			GafferOFX.Host.findOFXPlugins()
+		except ImportError :
+			# GafferOFX not built, so there is nothing to find.
+			pass
+		except Exception as exception :
+			IECore.msg( IECore.Msg.Level.Warning, "gaffer test", "OFX plugin discovery failed : %s" % exception )
+
 		import unittest
 
 		for i in range( 0, args["repeat"].value ) :
