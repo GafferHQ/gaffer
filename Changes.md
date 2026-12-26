@@ -1,7 +1,13 @@
 1.7.x.x (relative to 1.7.9.0)
 =======
 
+Improvements
+------------
 
+- Backups :
+  - Added `promptOnOpen` preference, which can be turned off to stop the prompt to open a more recent backup when opening a script.
+  - Added File/Revert To Backup menu, for opening any of the backups for the current script.
+- FileMenu : Grouped the Open Recent and Revert To Backup menus into "Today", "Yesterday", "Last Week" and "Older" sections.
 
 1.7.9.0 (relative to 1.7.8.1)
 =======

@@ -61,6 +61,7 @@ class Backups( object ) :
 		self.__settings["frequency"] = Gaffer.IntPlug( defaultValue = 5, minValue = 0 )
 		self.__settings["fileName"] = Gaffer.StringPlug( defaultValue = "${script:directory}/.gafferBackups/${script:name}-backup${backup:number}.gfr" )
 		self.__settings["files"] = Gaffer.IntPlug( defaultValue = 10, minValue = 1 )
+		self.__settings["promptOnOpen"] = Gaffer.BoolPlug( defaultValue = True )
 
 		applicationRoot["preferences"]["backups"] = self.__settings
 
@@ -358,6 +359,18 @@ Gaffer.Metadata.registerNode(
 			""",
 
 			"layout:activator" : "backupNumberEnabled",
+
+		},
+
+		"backups.promptOnOpen" : {
+
+			"description" :
+			"""
+			When opening a file this prompts the user to ask if a more
+			recent backup should be open instead (if it exists).
+			When this is off, backups can still be opened using the
+			File/Revert To Backup menu.
+			""",
 
 		},
 
